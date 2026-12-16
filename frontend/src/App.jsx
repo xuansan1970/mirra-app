@@ -1353,7 +1353,7 @@ export default function App() {
                   <section className="result-stage">
                     <AmbientAurora variant={auroraKey} dark={dark} watermark={hero.num !== null ? String(hero.num) : ""} />
 
-                    <GlassCard live blur={3} className="relative z-10 p-7 sm:p-9 grid gap-5">
+                    <GlassCard live blur={3} className="relative z-10 w-full min-w-0 max-w-full p-5 sm:p-9 grid gap-5">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <span className="font-mono-num text-xs font-semibold uppercase tracking-wider opacity-65">
                           {isPolStressed
@@ -1452,8 +1452,9 @@ export default function App() {
                         );
                       })()}
 
-                      <div className="pt-2 flex flex-wrap items-center justify-between gap-3 no-print">
-                        <GlassButtonGroup aria-label="Share" size="md">
+                      <div className="pt-2 flex flex-wrap items-center justify-between gap-3 max-w-full no-print">
+                        <div className="max-w-full overflow-x-auto">
+                          <GlassButtonGroup aria-label="Share" size="md">
                           <GlassButtonGroupItem
                             onClick={() => {
                               downloadStoryPng(assessment.result, appDef.name, dark, "story");
@@ -1483,7 +1484,8 @@ export default function App() {
                             {copiedId === assessment.id ? <CheckIcon /> : <CopyIcon />}
                             <span>{copiedId === assessment.id ? t.copied : t.copyShort}</span>
                           </GlassButtonGroupItem>
-                        </GlassButtonGroup>
+                          </GlassButtonGroup>
+                        </div>
 
                         <div className="flex flex-wrap gap-2">
                           <GlassButton

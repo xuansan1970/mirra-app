@@ -862,7 +862,7 @@ export const edgeApi = {
     const st = loadState();
     const asm = st.assessments.find((x) => x.id === body.assessment_id);
     if (!asm) throw new Error("Không tìm thấy hồ sơ gốc.");
-    const code = "MR" + randHex(2).toUpperCase();
+    const code = "MR" + randHex(4).toUpperCase();
     st.pairs[code] = { code, host_assessment_id: asm.id, host_name: body.host_name || "Bạn", app_key: asm.app_key, created_at: nowVn(), match_count: 0 };
     saveState(st);
     return { code, app_key: asm.app_key };
