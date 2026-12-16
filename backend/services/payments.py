@@ -9,12 +9,12 @@ from typing import Any
 from ..config import (
     ALLOW_SANDBOX_CONFIRM,
     APP_BASE_URL,
+    PAYOS_API_KEY,
+    PAYOS_CHECKSUM_KEY,
+    PAYOS_CLIENT_ID,
     PRICING,
     STRIPE_SECRET_KEY,
     STRIPE_WEBHOOK_SECRET,
-    PAYOS_CLIENT_ID,
-    PAYOS_API_KEY,
-    PAYOS_CHECKSUM_KEY,
 )
 from ..database import get_assessment, get_conn, grant_entitlement, now_vn
 
@@ -193,6 +193,8 @@ async def create_order(
         "currency": currency,
         "amount_int": amount_int,
         "label": spec["label_en"] if lang == "en" else spec["label_vi"],
+        "label_vi": spec["label_vi"],
+        "label_en": spec["label_en"],
         "checkout_url": checkout_url,
         "qr_payload": qr_payload,
         "status": "pending",
@@ -226,15 +228,30 @@ def complete_order(
     return {"order_id": order_id, "status": "paid", "scope_key": row["scope_key"], "paid_at": ts}
 
 
-def verify_stripe_sig(raw_body: bytes, sig_header: str) -> bool:
+def verify_stripe_sig(raw_body: bytes, sig_header: str, tolerance_s: int = 300) -> bool:
+    """Verifies Stripe webhook HMAC-SHA256 signature with timestamp replay protection & key rotation support."""
     if not STRIPE_WEBHOOK_SECRET or not sig_header:
         return False
-    parts = dict(item.split("=", 1) for item in sig_header.split(",") if "=" in item)
-    t, v1 = parts.get("t"), parts.get("v1")
-    if not t or not v1:
+    ts_str: str | None = None
+    v1_sigs: list[str] = []
+    for item in sig_header.split(","):
+        if "=" not in item:
+            continue
+        k, v = item.strip().split("=", 1)
+        if k == "t":
+            ts_str = v
+        elif k == "v1":
+            v1_sigs.append(v)
+    if not ts_str or not v1_sigs:
         return False
-    expected = hmac.new(STRIPE_WEBHOOK_SECRET.encode(), f"{t}.".encode() + raw_body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, v1)
+    try:
+        ts_val = int(ts_str)
+    except ValueError:
+        return False
+    if abs(int(time.time()) - ts_val) > tolerance_s:
+        return False
+    expected = hmac.new(STRIPE_WEBHOOK_SECRET.encode(), f"{ts_str}.".encode() + raw_body, hashlib.sha256).hexdigest()
+    return any(hmac.compare_digest(expected, sig) for sig in v1_sigs)
 
 
 def verify_payos_webhook(body: dict[str, Any]) -> bool:

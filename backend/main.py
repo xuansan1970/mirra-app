@@ -1,4 +1,5 @@
 from __future__ import annotations
+import asyncio
 import json
 import secrets
 import time
@@ -13,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from .config import PRICING, ROOT_DIR, VALID_APPS, capabilities
 from .database import (
+    append_assessment_qa,
     delete_assessment,
     get_assessment,
     get_conn,
@@ -30,13 +32,16 @@ from .database import (
     save_assessment,
     save_daily_checkin,
     save_pair_match,
+    update_assessment_note,
     update_user_profile,
     user_has_scope,
 )
-from .services.ai_engine import enrich_with_gemini
+from .services.ai_engine import ask_gemini_followup, enrich_with_gemini
 from .services.payments import complete_order, create_order, verify_payos_webhook, verify_stripe_sig
 from .services.psychology import (
+    answer_custom_question_fallback,
     build_sample_guest_profile,
+    compute_assessment_diff,
     compute_base_profile,
     compute_daily_insight,
     compute_pair_match,
@@ -51,7 +56,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="MIRRA API", version="2.0.0", lifespan=lifespan)
+app = FastAPI(title="MIRRA API", version="3.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -59,12 +64,32 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Simple in-memory sliding-window rate limiter per device token (60 write actions / 60s)
+# Sliding-window rate limiter with bounded memory pruning
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+_RATE_LAST_PRUNE = 0.0
+_USER_ASSESS_LOCKS: dict[str, asyncio.Lock] = {}
+
+
+def _get_user_lock(user_id: str) -> asyncio.Lock:
+    if len(_USER_ASSESS_LOCKS) > 2000:
+        # Prune unlocked entries
+        for k in [uid for uid, lk in list(_USER_ASSESS_LOCKS.items()) if not lk.locked()][:1000]:
+            _USER_ASSESS_LOCKS.pop(k, None)
+    lock = _USER_ASSESS_LOCKS.get(user_id)
+    if lock is None:
+        lock = asyncio.Lock()
+        _USER_ASSESS_LOCKS[user_id] = lock
+    return lock
 
 
 def _check_rate_limit(key: str, max_req: int = 60, window_s: float = 60.0) -> None:
+    global _RATE_LAST_PRUNE
     now = time.monotonic()
+    if now - _RATE_LAST_PRUNE > 120.0 and len(_RATE_BUCKETS) > 500:
+        _RATE_LAST_PRUNE = now
+        stale = [k for k, dq in list(_RATE_BUCKETS.items()) if not dq or now - dq[-1] > 300.0]
+        for k in stale:
+            _RATE_BUCKETS.pop(k, None)
     q = _RATE_BUCKETS[key]
     while q and now - q[0] > window_s:
         q.popleft()
@@ -104,6 +129,8 @@ def _decorate_assessment(user: dict[str, Any], rec: dict[str, Any]) -> dict[str,
         "app_key": app_key,
         "lang": rec["lang"],
         "ai_source": rec["ai_source"],
+        "note": rec.get("note", "") if is_owner else "",
+        "custom_qa": rec.get("custom_qa", []) if is_owner else [],
         "created_at": rec["created_at"],
         "result": masked,
     }
@@ -137,6 +164,15 @@ class AssessRequest(BaseModel):
     real_age: int | None = None
     photo_metrics: dict[str, Any] | None = None
     photo_base64: str | None = Field(default=None, max_length=1_600_000)
+
+
+class NotePatchRequest(BaseModel):
+    note: str = Field(default="", max_length=500)
+
+
+class AskFollowupRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=220)
+    lang: str = "vi"
 
 
 class CheckoutRequest(BaseModel):
@@ -210,11 +246,36 @@ def restore_profile(body: RestoreRequest, x_device_token: str | None = Header(de
     ok, restored_count, fresh_user = restore_account_by_recovery_key(user["id"], body.recovery_key)
     if not ok or not fresh_user:
         raise HTTPException(status_code=404, detail="Mã khôi phục không hợp lệ. Vui lòng kiểm tra lại định dạng MR-XXXX-XXXX.")
+    eff_lang = fresh_user.get("lang") or "vi"
+    latest_by_app = get_latest_assessments_by_app(fresh_user["id"])
     return {
         "restored": True,
         "restored_count": restored_count,
         "user": fresh_user,
         "history": [_decorate_assessment(fresh_user, r) for r in list_assessments(fresh_user["id"])],
+        "synthesis": compute_synthesis_blueprint(latest_by_app, lang=eff_lang),
+        "daily": get_daily_state(fresh_user["id"]),
+    }
+
+
+@app.get("/api/export")
+def export_user_data(
+    lang: str = Query(default="vi"),
+    x_device_token: str | None = Header(default=None),
+) -> dict[str, Any]:
+    user = _user_from_header(x_device_token)
+    eff_lang = "en" if lang == "en" else "vi"
+    safe_user = {k: v for k, v in user.items() if k != "device_token"}
+    history = [_decorate_assessment(user, r) for r in list_assessments(user["id"], limit=100)]
+    latest_by_app = get_latest_assessments_by_app(user["id"])
+    return {
+        "exported_at": now_vn(),
+        "version": "3.0.0",
+        "profile": safe_user,
+        "synthesis": compute_synthesis_blueprint(latest_by_app, lang=eff_lang),
+        "daily": get_daily_state(user["id"]),
+        "assessments": history,
+        "orders": list_orders(user["id"], limit=100),
     }
 
 
@@ -255,34 +316,58 @@ async def run_assessment(body: AssessRequest, x_device_token: str | None = Heade
     user = _user_from_header(x_device_token)
     _check_rate_limit(f"assess:{user['id']}", max_req=40, window_s=60.0)
 
-    # Server-enforced Mechanism 1: Free usage quota
-    if not user["pro_unlimited"] and user["used_runs"] >= user["free_quota"]:
-        return JSONResponse(
-            status_code=402,
-            content={
-                "error": "quota_exceeded",
-                "message": "Bạn đã dùng hết lượt miễn phí. Nâng cấp MIRRA Pro để đo không giới hạn.",
-                "used_runs": user["used_runs"],
-                "free_quota": user["free_quota"],
-            },
-        )
+    async with _get_user_lock(user["id"]):
+        # Re-read inside per-user lock to prevent concurrent quota bypass
+        user = get_or_create_user(user["device_token"])
+        if not user["pro_unlimited"] and user["used_runs"] >= user["free_quota"]:
+            return JSONResponse(
+                status_code=402,
+                content={
+                    "error": "quota_exceeded",
+                    "message": "Bạn đã dùng hết lượt miễn phí. Nâng cấp MIRRA Pro để đo không giới hạn.",
+                    "used_runs": user["used_runs"],
+                    "free_quota": user["free_quota"],
+                },
+            )
 
-    payload = body.model_dump()
-    base = compute_base_profile(body.app_key, payload, lang=eff_lang)
-    enriched, ai_source = await enrich_with_gemini(body.app_key, base, payload, lang=eff_lang)
+        payload = body.model_dump()
+        base = compute_base_profile(body.app_key, payload, lang=eff_lang)
+        enriched, ai_source = await enrich_with_gemini(body.app_key, base, payload, lang=eff_lang)
 
-    # Store without raw photo_base64 so user photos are never persisted to disk
-    safe_answers = {k: v for k, v in payload.items() if k != "photo_base64"}
-    rec = save_assessment(user["id"], body.app_key, eff_lang, safe_answers, enriched, ai_source)
-    increment_used_runs(user["id"])
-    fresh_user = get_or_create_user(user["device_token"])
-    latest_by_app = get_latest_assessments_by_app(fresh_user["id"])
+        # Store without raw photo_base64 so user photos are never persisted to disk
+        safe_answers = {k: v for k, v in payload.items() if k != "photo_base64"}
+        rec = save_assessment(user["id"], body.app_key, eff_lang, safe_answers, enriched, ai_source)
+        increment_used_runs(user["id"])
+        fresh_user = get_or_create_user(user["device_token"])
+        latest_by_app = get_latest_assessments_by_app(fresh_user["id"])
 
-    return {
-        "user": fresh_user,
-        "assessment": _decorate_assessment(fresh_user, rec),
-        "synthesis": compute_synthesis_blueprint(latest_by_app, lang=eff_lang),
-    }
+        return {
+            "user": fresh_user,
+            "assessment": _decorate_assessment(fresh_user, rec),
+            "synthesis": compute_synthesis_blueprint(latest_by_app, lang=eff_lang),
+        }
+
+
+@app.get("/api/assessments/compare")
+def compare_assessments(
+    a: str = Query(...),
+    b: str = Query(...),
+    lang: str = Query(default="vi"),
+    x_device_token: str | None = Header(default=None),
+) -> dict[str, Any]:
+    user = _user_from_header(x_device_token)
+    rec_a = get_assessment(a)
+    rec_b = get_assessment(b)
+    if not rec_a or not rec_b:
+        raise HTTPException(status_code=404, detail="Không tìm thấy hồ sơ để so sánh.")
+    if rec_a["user_id"] != user["id"] or rec_b["user_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Bạn chỉ có thể so sánh hồ sơ thuộc tài khoản của mình.")
+    if rec_a["app_key"] != rec_b["app_key"]:
+        raise HTTPException(status_code=400, detail="Chỉ có thể so sánh 2 lần đo thuộc cùng một ứng dụng.")
+    # Order chronologically: older -> newer
+    older, newer = (rec_a, rec_b) if rec_a["created_at"] <= rec_b["created_at"] else (rec_b, rec_a)
+    eff_lang = "en" if lang == "en" else "vi"
+    return {"comparison": compute_assessment_diff(older, newer, lang=eff_lang)}
 
 
 @app.get("/api/assessments/{assessment_id}")
@@ -296,9 +381,55 @@ def fetch_assessment(assessment_id: str, x_device_token: str | None = Header(def
     return {"assessment": _decorate_assessment(user, rec)}
 
 
+@app.patch("/api/assessments/{assessment_id}/note")
+def save_note(assessment_id: str, body: NotePatchRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+    user = _user_from_header(x_device_token)
+    rec = get_assessment(assessment_id)
+    if not rec:
+        raise HTTPException(status_code=404, detail="Không tìm thấy hồ sơ.")
+    if rec["user_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền chỉnh sửa hồ sơ này.")
+    update_assessment_note(user["id"], rec["id"], body.note)
+    fresh = get_assessment(rec["id"])
+    return {"assessment": _decorate_assessment(user, fresh)}
+
+
+@app.post("/api/assessments/{assessment_id}/ask")
+async def ask_followup(assessment_id: str, body: AskFollowupRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+    user = _user_from_header(x_device_token)
+    _check_rate_limit(f"ask:{user['id']}", max_req=25, window_s=60.0)
+    rec = get_assessment(assessment_id)
+    if not rec:
+        raise HTTPException(status_code=404, detail="Không tìm thấy hồ sơ.")
+    if rec["user_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền truy cập hồ sơ này.")
+
+    has_main = user_has_scope(user, f"{rec['app_key']}_main") or user_has_scope(user, f"asm:{rec['id']}")
+    existing_qa = rec.get("custom_qa") or []
+    # Generous free experience: 1 free custom coaching question per assessment; unlimited when Pro/unlocked
+    if not has_main and len(existing_qa) >= 1:
+        return JSONResponse(
+            status_code=402,
+            content={
+                "error": "coach_quota_exceeded",
+                "message": "Bạn đã dùng câu hỏi tư vấn miễn phí cho hồ sơ này. Mở khoá báo cáo hoặc MIRRA Pro để hỏi không giới hạn.",
+            },
+        )
+
+    eff_lang = "en" if body.lang == "en" else "vi"
+    ai_answer, ai_src = await ask_gemini_followup(rec["app_key"], rec["result"], body.question, lang=eff_lang)
+    if not ai_answer:
+        ai_answer = answer_custom_question_fallback(rec["app_key"], rec["result"], body.question, lang=eff_lang)
+        ai_src = "mirra_coach"
+
+    updated_qa = append_assessment_qa(user["id"], rec["id"], body.question, ai_answer, ai_src)
+    fresh = get_assessment(rec["id"])
+    return {"custom_qa": updated_qa, "assessment": _decorate_assessment(user, fresh)}
+
+
 @app.get("/api/share/{share_slug}")
 def fetch_public_share(share_slug: str) -> dict[str, Any]:
-    """Read-only public share preview — ALWAYS stripped of paid deep insights & raw answers."""
+    """Read-only public share preview — ALWAYS stripped of paid deep insights, notes, Q&A, & raw answers."""
     rec = get_assessment(share_slug.strip().upper())
     if not rec:
         raise HTTPException(status_code=404, detail="Link chia sẻ không tồn tại hoặc đã bị xoá.")
@@ -518,7 +649,7 @@ def get_pair(code: str, x_device_token: str | None = Header(default=None)) -> di
 
 
 # --- SERVE BUILT REACT PWA FROM SINGLE ORIGIN ---
-DIST_DIR = ROOT_DIR / "frontend" / "dist"
+DIST_DIR = (ROOT_DIR / "frontend" / "dist").resolve()
 if (DIST_DIR / "assets").exists():
     app.mount("/assets", StaticFiles(directory=str(DIST_DIR / "assets")), name="assets")
 
@@ -527,9 +658,10 @@ if (DIST_DIR / "assets").exists():
 def serve_spa(full_path: str):
     if full_path.startswith("api/"):
         raise HTTPException(status_code=404, detail="API endpoint not found")
-    candidate = DIST_DIR / full_path
-    if full_path and candidate.is_file():
-        return FileResponse(str(candidate))
+    if full_path:
+        candidate = (DIST_DIR / full_path).resolve()
+        if candidate.is_relative_to(DIST_DIR) and candidate.is_file():
+            return FileResponse(str(candidate))
     index_file = DIST_DIR / "index.html"
     if index_file.is_file():
         return FileResponse(str(index_file))

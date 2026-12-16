@@ -1371,10 +1371,25 @@ export default function App() {
                 </div>
                 <div className="ios-row">
                   <span style={{ fontSize: 14, color: "var(--i-label2)" }}>Payments</span>
-                  <span className={`badge ${(capabilities.stripe_live || capabilities.payos_live) ? "badge-green" : "badge-orange"}`}>
-                    <span className="dot" />
-                    {capabilities.stripe_live || capabilities.payos_live ? "Live Gateway" : "Sandbox Ready"}
-                  </span>
+                  <div className="btn-row">
+                    <span className={`badge ${(capabilities.stripe_live || capabilities.payos_live) ? "badge-green" : "badge-orange"}`}>
+                      <span className="dot" />
+                      {capabilities.stripe_live || capabilities.payos_live ? "Live Gateway" : "Sandbox Ready"}
+                    </span>
+                    {!capabilities.stripe_live && !capabilities.payos_live && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-neu"
+                        onClick={() => {
+                          localStorage.removeItem("mirra_edge_state_v1");
+                          localStorage.removeItem("mirra_device_token");
+                          window.location.reload();
+                        }}
+                      >
+                        {en ? "Reset Demo" : "Reset thử lại"}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

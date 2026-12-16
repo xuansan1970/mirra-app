@@ -1,10 +1,11 @@
 from __future__ import annotations
+from contextlib import contextmanager
 import json
 import secrets
 import sqlite3
-from datetime import datetime
-from typing import Any
-from .config import DB_PATH, VN_TZ, FREE_QUOTA
+from datetime import date, datetime, timedelta
+from typing import Any, Iterator
+from .config import DB_PATH, FREE_QUOTA, PRICING, VN_TZ
 
 
 def now_vn() -> str:
@@ -22,13 +23,23 @@ def _gen_recovery_key() -> str:
     return f"MR-{p1}-{p2}"
 
 
-def get_conn() -> sqlite3.Connection:
+@contextmanager
+def get_conn() -> Iterator[sqlite3.Connection]:
+    """Context-managed SQLite connection that commits/rolls back AND always closes cleanly."""
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DB_PATH), check_same_thread=False)
+    conn = sqlite3.connect(str(DB_PATH), check_same_thread=False, timeout=15.0)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA foreign_keys=ON;")
-    return conn
+    try:
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA foreign_keys=ON;")
+        conn.execute("PRAGMA busy_timeout=5000;")
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def _ensure_column(conn: sqlite3.Connection, table: str, column: str, col_def: str) -> None:
@@ -64,6 +75,8 @@ def init_db() -> None:
                 answers_json TEXT NOT NULL,
                 result_json TEXT NOT NULL,
                 ai_source TEXT NOT NULL,
+                note TEXT DEFAULT '',
+                custom_qa_json TEXT DEFAULT '[]',
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (user_id) REFERENCES users(id)
             );
@@ -139,11 +152,14 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_orders_user_created ON orders(user_id, created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_pair_matches_code ON pair_matches(invite_code, created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_pair_matches_users ON pair_matches(host_user_id, guest_user_id);
+            CREATE INDEX IF NOT EXISTS idx_daily_user_date ON daily_checkins(user_id, checkin_date DESC);
             """
         )
         # Safe forward migrations for existing databases
         _ensure_column(conn, "users", "recovery_key", "TEXT")
         _ensure_column(conn, "orders", "mode", "TEXT DEFAULT 'sandbox'")
+        _ensure_column(conn, "assessments", "note", "TEXT DEFAULT ''")
+        _ensure_column(conn, "assessments", "custom_qa_json", "TEXT DEFAULT '[]'")
 
         # Backfill recovery_key for pre-v2 users
         missing_keys = conn.execute("SELECT id FROM users WHERE recovery_key IS NULL OR recovery_key = ''").fetchall()
@@ -177,8 +193,17 @@ def init_db() -> None:
                 )
 
 
+def _safe_json_loads(raw: str | None, fallback: Any) -> Any:
+    if not raw:
+        return fallback
+    try:
+        return json.loads(raw)
+    except Exception:
+        return fallback
+
+
 def get_or_create_user(device_token: str | None) -> dict[str, Any]:
-    token = (device_token or "").strip() or f"dev_{secrets.token_urlsafe(18)}"
+    token = (device_token or "").strip()[:120] or f"dev_{secrets.token_urlsafe(18)}"
     ts = now_vn()
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM users WHERE device_token = ?", (token,)).fetchone()
@@ -253,7 +278,7 @@ def update_user_profile(
 
 
 def restore_account_by_recovery_key(current_user_id: str, recovery_key: str) -> tuple[bool, int, dict[str, Any] | None]:
-    """Securely transfers entitlements & Pro status from an existing account using its secret recovery key."""
+    """Securely syncs entitlements, Pro status, saved assessments, and daily check-ins from source account."""
     clean_key = recovery_key.strip().upper()
     ts = now_vn()
     with get_conn() as conn:
@@ -280,6 +305,64 @@ def restore_account_by_recovery_key(current_user_id: str, recovery_key: str) -> 
             if res.rowcount > 0:
                 restored_count += 1
 
+        # Clone saved assessments from source account that aren't already cloned (matched by app_key + created_at)
+        existing_sigs = {
+            (r["app_key"], r["created_at"])
+            for r in conn.execute("SELECT app_key, created_at FROM assessments WHERE user_id = ?", (current_user_id,)).fetchall()
+        }
+        src_asms = conn.execute("SELECT * FROM assessments WHERE user_id = ? ORDER BY created_at DESC LIMIT 30", (src["id"],)).fetchall()
+        for sa in src_asms:
+            sig = (sa["app_key"], sa["created_at"])
+            if sig in existing_sigs:
+                continue
+            new_aid = f"asm_{secrets.token_hex(8)}"
+            new_slug = secrets.token_urlsafe(6).replace("-", "").replace("_", "")[:8].upper()
+            conn.execute(
+                """
+                INSERT INTO assessments (id, share_slug, user_id, app_key, lang, answers_json, result_json, ai_source, note, custom_qa_json, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    new_aid,
+                    new_slug,
+                    current_user_id,
+                    sa["app_key"],
+                    sa["lang"],
+                    sa["answers_json"],
+                    sa["result_json"],
+                    sa["ai_source"],
+                    sa["note"] or "",
+                    sa["custom_qa_json"] or "[]",
+                    sa["created_at"],
+                ),
+            )
+            # Carry over assessment-scoped entitlements to the cloned assessment id
+            for pe in src_ents:
+                sk = pe["scope_key"]
+                if sk == f"asm:{sa['id']}":
+                    conn.execute(
+                        "INSERT OR IGNORE INTO entitlements (user_id, scope_key, order_id, granted_at) VALUES (?, ?, ?, ?)",
+                        (current_user_id, f"asm:{new_aid}", pe["order_id"], ts),
+                    )
+                elif sk.startswith(f"asm:{sa['id']}:addon:"):
+                    suffix = sk.split(":addon:", 1)[1]
+                    conn.execute(
+                        "INSERT OR IGNORE INTO entitlements (user_id, scope_key, order_id, granted_at) VALUES (?, ?, ?, ?)",
+                        (current_user_id, f"asm:{new_aid}:addon:{suffix}", pe["order_id"], ts),
+                    )
+            restored_count += 1
+
+        # Merge daily check-ins non-destructively
+        src_daily = conn.execute("SELECT checkin_date, mood_key, insight_json, created_at FROM daily_checkins WHERE user_id = ?", (src["id"],)).fetchall()
+        for dc in src_daily:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO daily_checkins (user_id, checkin_date, mood_key, insight_json, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (current_user_id, dc["checkin_date"], dc["mood_key"], dc["insight_json"], dc["created_at"]),
+            )
+
         if src["display_name"] and not cur["display_name"]:
             conn.execute("UPDATE users SET display_name = ?, updated_at = ? WHERE id = ?", (src["display_name"], ts, current_user_id))
         if src["email"] and not cur["email"]:
@@ -296,8 +379,8 @@ def save_assessment(user_id: str, app_key: str, lang: str, answers: dict, result
     with get_conn() as conn:
         conn.execute(
             """
-            INSERT INTO assessments (id, share_slug, user_id, app_key, lang, answers_json, result_json, ai_source, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO assessments (id, share_slug, user_id, app_key, lang, answers_json, result_json, ai_source, note, custom_qa_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', '[]', ?)
             """,
             (aid, slug, user_id, app_key, lang, json.dumps(answers, ensure_ascii=False), json.dumps(result, ensure_ascii=False), ai_source, ts),
         )
@@ -309,6 +392,8 @@ def save_assessment(user_id: str, app_key: str, lang: str, answers: dict, result
         "lang": lang,
         "result": result,
         "ai_source": ai_source,
+        "note": "",
+        "custom_qa": [],
         "created_at": ts,
     }
 
@@ -316,7 +401,10 @@ def save_assessment(user_id: str, app_key: str, lang: str, answers: dict, result
 def list_assessments(user_id: str, limit: int = 50) -> list[dict[str, Any]]:
     with get_conn() as conn:
         rows = conn.execute(
-            "SELECT id, share_slug, user_id, app_key, lang, result_json, ai_source, created_at FROM assessments WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
+            """
+            SELECT id, share_slug, user_id, app_key, lang, result_json, ai_source, note, custom_qa_json, created_at
+            FROM assessments WHERE user_id = ? ORDER BY created_at DESC LIMIT ?
+            """,
             (user_id, limit),
         ).fetchall()
     out = []
@@ -327,8 +415,10 @@ def list_assessments(user_id: str, limit: int = 50) -> list[dict[str, Any]]:
             "user_id": r["user_id"],
             "app_key": r["app_key"],
             "lang": r["lang"],
-            "result": json.loads(r["result_json"]),
+            "result": _safe_json_loads(r["result_json"], {}),
             "ai_source": r["ai_source"],
+            "note": r["note"] or "",
+            "custom_qa": _safe_json_loads(r["custom_qa_json"], []),
             "created_at": r["created_at"],
         })
     return out
@@ -355,11 +445,50 @@ def get_assessment(assessment_id: str) -> dict[str, Any] | None:
         "user_id": r["user_id"],
         "app_key": r["app_key"],
         "lang": r["lang"],
-        "answers": json.loads(r["answers_json"]),
-        "result": json.loads(r["result_json"]),
+        "answers": _safe_json_loads(r["answers_json"], {}),
+        "result": _safe_json_loads(r["result_json"], {}),
         "ai_source": r["ai_source"],
+        "note": r["note"] or "",
+        "custom_qa": _safe_json_loads(r["custom_qa_json"], []),
         "created_at": r["created_at"],
     }
+
+
+def update_assessment_note(user_id: str, assessment_id: str, note: str) -> bool:
+    clean_note = (note or "").strip()[:500]
+    with get_conn() as conn:
+        cur = conn.execute(
+            "UPDATE assessments SET note = ? WHERE id = ? AND user_id = ?",
+            (clean_note, assessment_id, user_id),
+        )
+        return cur.rowcount > 0
+
+
+def append_assessment_qa(
+    user_id: str,
+    assessment_id: str,
+    question: str,
+    answer: str,
+    source: str,
+) -> list[dict[str, Any]] | None:
+    ts = now_vn()
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT custom_qa_json FROM assessments WHERE id = ? AND user_id = ?",
+            (assessment_id, user_id),
+        ).fetchone()
+        if not row:
+            return None
+        items = _safe_json_loads(row["custom_qa_json"], [])
+        if not isinstance(items, list):
+            items = []
+        items.append({"q": question.strip()[:220], "a": answer.strip()[:900], "source": source, "created_at": ts})
+        items = items[-10:]
+        conn.execute(
+            "UPDATE assessments SET custom_qa_json = ? WHERE id = ? AND user_id = ?",
+            (json.dumps(items, ensure_ascii=False), assessment_id, user_id),
+        )
+    return items
 
 
 def delete_assessment(user_id: str, assessment_id: str) -> bool:
@@ -377,7 +506,14 @@ def list_orders(user_id: str, limit: int = 30) -> list[dict[str, Any]]:
             """,
             (user_id, limit),
         ).fetchall()
-    return [dict(r) for r in rows]
+    out = []
+    for r in rows:
+        item = dict(r)
+        spec = PRICING.get(item["product_key"], {})
+        item["label_vi"] = spec.get("label_vi", item["product_key"])
+        item["label_en"] = spec.get("label_en", item["product_key"])
+        out.append(item)
+    return out
 
 
 def get_order(order_id: str, user_id: str) -> dict[str, Any] | None:
@@ -389,7 +525,13 @@ def get_order(order_id: str, user_id: str) -> dict[str, Any] | None:
             """,
             (order_id, user_id),
         ).fetchone()
-    return dict(row) if row else None
+    if not row:
+        return None
+    item = dict(row)
+    spec = PRICING.get(item["product_key"], {})
+    item["label_vi"] = spec.get("label_vi", item["product_key"])
+    item["label_en"] = spec.get("label_en", item["product_key"])
+    return item
 
 
 def save_pair_match(
@@ -425,7 +567,6 @@ def save_pair_match(
                 ts,
             ),
         )
-        # Keep pair_invites latest preview synced for direct code lookups
         conn.execute(
             """
             UPDATE pair_invites
@@ -473,7 +614,7 @@ def list_user_pairs(user_id: str, limit: int = 20) -> dict[str, Any]:
                 "guest_name": r["guest_name"],
                 "app_key": r["app_key"],
                 "is_sample": bool(r["is_sample"]),
-                "match": json.loads(r["match_json"]),
+                "match": _safe_json_loads(r["match_json"], {}),
                 "created_at": r["created_at"],
             }
             for r in matches
@@ -481,24 +622,69 @@ def list_user_pairs(user_id: str, limit: int = 20) -> dict[str, Any]:
     }
 
 
+def _compute_calendar_streaks(dates_desc: list[str], today_str: str) -> tuple[int, int]:
+    """Computes (current_streak, longest_streak) strictly on consecutive UTC+7 calendar days."""
+    parsed: list[date] = []
+    for ds in dates_desc:
+        try:
+            parsed.append(date.fromisoformat(ds))
+        except ValueError:
+            continue
+    if not parsed:
+        return 0, 0
+    unique_dates = sorted(set(parsed), reverse=True)
+    today_d = date.fromisoformat(today_str)
+
+    # Current streak: active if checked in today OR yesterday
+    current_streak = 0
+    if unique_dates[0] in (today_d, today_d - timedelta(days=1)):
+        expected = unique_dates[0]
+        for d in unique_dates:
+            if d == expected:
+                current_streak += 1
+                expected = expected - timedelta(days=1)
+            else:
+                break
+
+    # Longest streak across all check-ins
+    longest = 1
+    run = 1
+    for i in range(1, len(unique_dates)):
+        if unique_dates[i - 1] - unique_dates[i] == timedelta(days=1):
+            run += 1
+            if run > longest:
+                longest = run
+        else:
+            run = 1
+    return current_streak, longest
+
+
 def get_daily_state(user_id: str) -> dict[str, Any]:
     today = today_vn()
     with get_conn() as conn:
         rows = conn.execute(
-            "SELECT checkin_date, mood_key, insight_json, created_at FROM daily_checkins WHERE user_id = ? ORDER BY checkin_date DESC LIMIT 14",
+            "SELECT checkin_date, mood_key, insight_json, created_at FROM daily_checkins WHERE user_id = ? ORDER BY checkin_date DESC LIMIT 90",
             (user_id,),
         ).fetchall()
     items = [
         {
             "date": r["checkin_date"],
             "mood_key": r["mood_key"],
-            "insight": json.loads(r["insight_json"]),
+            "insight": _safe_json_loads(r["insight_json"], {}),
             "created_at": r["created_at"],
         }
         for r in rows
     ]
+    dates_desc = [x["date"] for x in items]
+    streak, longest_streak = _compute_calendar_streaks(dates_desc, today)
     today_item = next((x for x in items if x["date"] == today), None)
-    return {"today": today_item, "streak": len(items), "recent": items[:7]}
+    return {
+        "today": today_item,
+        "streak": streak,
+        "longest_streak": longest_streak,
+        "total_checkins": len(items),
+        "recent": items[:14],
+    }
 
 
 def save_daily_checkin(user_id: str, mood_key: str, insight: dict[str, Any]) -> dict[str, Any]:

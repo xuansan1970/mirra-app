@@ -22,6 +22,7 @@ export function ProfileView({
   user = null,
   history = [],
   orders = [],
+  pricing = {},
   capabilities = {},
   isPro = false,
   onToggleDark,
@@ -364,7 +365,7 @@ export function ProfileView({
                   <div key={ord.id} className="card-soft">
                     <div className="row-between">
                       <strong className="t-sm truncate" style={{ color: "var(--i-label)" }}>
-                        {ord.product_key}
+                        {pricing[ord.product_key]?.[en ? "label_en" : "label_vi"] || ord.product_key}
                       </strong>
                       <span className={`badge ${ord.status === "paid" ? "badge-green" : "badge-orange"}`}>
                         {ord.status === "paid" ? (en ? "Paid" : "Đã thanh toán") : (en ? "Pending" : "Chờ xử lý")}

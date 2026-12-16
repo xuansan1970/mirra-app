@@ -167,7 +167,11 @@ img,svg,video{display:block;max-width:100%}
 .float-b{animation:floatB 4.1s ease-in-out infinite}
 .pulse-dot{animation:pulseDot 2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 
-/* FIRSTGLANCE BIOMETRIC VIEWFINDER */
+/* FULL-BLEED KINETIC ART CANVAS */
+.art-canvas{
+  position:relative;width:100%;border-radius:18px;overflow:hidden;
+  background:#0D1526;border:1px solid rgba(77,168,255,.22);
+}
 .glance-hud{
   position:relative;width:100%;border-radius:18px;overflow:hidden;
   background:#0D1526;border:1px solid rgba(77,168,255,.22);

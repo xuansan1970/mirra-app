@@ -154,10 +154,10 @@ export function MindAgeBars({ bio = 26, mental = 32, finAge = 30, socAge = null,
 }
 
 export function IdentityRadarChart({ pillars = [] }) {
-  // 4 axes: Top (0), Right (1), Bottom (2), Left (3)
-  const cx = 140;
-  const cy = 120;
-  const maxR = 76;
+  // 4 axes: Top (0), Right (1), Bottom (2), Left (3) with generous label breathing room
+  const cx = 180;
+  const cy = 124;
+  const maxR = 68;
   const norm = (idx) => {
     const s = pillars[idx]?.done ? Math.max(18, Math.min(100, pillars[idx].score || 50)) : 18;
     return (s / 100) * maxR;
@@ -170,7 +170,7 @@ export function IdentityRadarChart({ pillars = [] }) {
 
   return (
     <div className="chart-surface">
-      <svg viewBox="0 0 280 240" width="100%" role="img" aria-label="MIRRA 4-Pillar Identity Radar">
+      <svg viewBox="0 0 360 248" width="100%" role="img" aria-label="MIRRA 4-Pillar Identity Radar">
         {[0.33, 0.66, 1].map((scale) => {
           const r = maxR * scale;
           const pts = `${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`;
@@ -202,16 +202,16 @@ export function IdentityRadarChart({ pillars = [] }) {
           />
         ))}
 
-        <text x={cx} y="22" textAnchor="middle" fill="var(--i-label)" fontSize="11" fontWeight="700">
+        <text x={cx} y="28" textAnchor="middle" fill="var(--i-label)" fontSize="11.5" fontWeight="700">
           {pillars[0]?.label || "Structure"} {pillars[0]?.done ? `· ${pillars[0].score}` : ""}
         </text>
-        <text x="272" y={cy + 4} textAnchor="end" fill="var(--i-label)" fontSize="11" fontWeight="700">
+        <text x={cx + maxR + 14} y={cy + 4} textAnchor="start" fill="var(--i-label)" fontSize="11.5" fontWeight="700">
           {pillars[1]?.label || "Cognition"} {pillars[1]?.done ? `· ${pillars[1].score}` : ""}
         </text>
-        <text x={cx} y="226" textAnchor="middle" fill="var(--i-label)" fontSize="11" fontWeight="700">
+        <text x={cx} y="226" textAnchor="middle" fill="var(--i-label)" fontSize="11.5" fontWeight="700">
           {pillars[2]?.label || "Presence"} {pillars[2]?.done ? `· ${pillars[2].score}` : ""}
         </text>
-        <text x="8" y={cy + 4} textAnchor="start" fill="var(--i-label)" fontSize="11" fontWeight="700">
+        <text x={cx - maxR - 14} y={cy + 4} textAnchor="end" fill="var(--i-label)" fontSize="11.5" fontWeight="700">
           {pillars[3]?.label || "Composure"} {pillars[3]?.done ? `· ${pillars[3].score}` : ""}
         </text>
       </svg>

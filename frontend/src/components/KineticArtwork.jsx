@@ -27,187 +27,150 @@ export function CountUpNumber({ target = "0", duration = 720 }) {
   return <span className="num">{val}</span>;
 }
 
-/* 1. POLARITY — Living Magnetic Dual-Orb Field */
+/* 1. POLARITY — Full-Bleed Living Magnetic Dual-Orb Field */
 export function PolarityOrb({ mp = 66, fp = 34, stressed = false, compact = false }) {
   const mRatio = Math.max(18, Math.min(84, mp));
   const fRatio = 100 - mRatio;
-  const rBlue = 22 + (mRatio / 100) * 24;
-  const rTeal = 22 + (fRatio / 100) * 24;
-  const blueX = stressed ? 174 : 74 + (mRatio / 100) * 32;
-  const tealX = stressed ? 86 : 186 - (fRatio / 100) * 24;
-  const h = compact ? 132 : 196;
+  const rBlue = 25 + (mRatio / 100) * 24;
+  const rTeal = 25 + (fRatio / 100) * 24;
+  const blueX = stressed ? 236 : 104 + (mRatio / 100) * 34;
+  const tealX = stressed ? 124 : 256 - (fRatio / 100) * 26;
+  const h = compact ? 156 : 210;
 
   return (
-    <svg viewBox="0 0 260 176" width="100%" height={h} className="kinetic-svg" aria-label="Polarity magnetic energy field">
-      <defs>
-        <radialGradient id="orbBlue" cx="35%" cy="35%" r="65%">
-          <stop offset="0%" stopColor={stressed ? "#FFB347" : "#4DA8FF"} />
-          <stop offset="55%" stopColor={stressed ? "#FF6B2B" : "#0088FF"} />
-          <stop offset="100%" stopColor={stressed ? "#B8291A" : "#00449E"} />
-        </radialGradient>
-        <radialGradient id="orbTeal" cx="35%" cy="35%" r="65%">
-          <stop offset="0%" stopColor="#6FF2F7" />
-          <stop offset="58%" stopColor="#00A3B0" />
-          <stop offset="100%" stopColor="#00525B" />
-        </radialGradient>
-        <radialGradient id="auraBg" cx="50%" cy="50%" r="55%">
-          <stop offset="0%" stopColor={stressed ? "rgba(255,141,40,0.34)" : "rgba(0,136,255,0.30)"} />
-          <stop offset="100%" stopColor="rgba(13,21,38,0)" />
-        </radialGradient>
-      </defs>
+    <div className="art-canvas" style={{ height: h }}>
+      <svg viewBox="0 0 360 176" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-label="Polarity magnetic energy field">
+        <defs>
+          <radialGradient id="orbBlue" cx="35%" cy="35%" r="65%">
+            <stop offset="0%" stopColor={stressed ? "#FFB347" : "#5BB2FF"} />
+            <stop offset="55%" stopColor={stressed ? "#FF6B2B" : "#0088FF"} />
+            <stop offset="100%" stopColor={stressed ? "#B8291A" : "#003D91"} />
+          </radialGradient>
+          <radialGradient id="orbTeal" cx="35%" cy="35%" r="65%">
+            <stop offset="0%" stopColor="#7CF6FA" />
+            <stop offset="58%" stopColor="#00A3B0" />
+            <stop offset="100%" stopColor="#004C54" />
+          </radialGradient>
+          <radialGradient id="auraBg" cx="50%" cy="50%" r="60%">
+            <stop offset="0%" stopColor={stressed ? "rgba(255,141,40,0.36)" : "rgba(0,136,255,0.32)"} />
+            <stop offset="100%" stopColor="rgba(13,21,38,0)" />
+          </radialGradient>
+        </defs>
 
-      <rect width="260" height="176" rx="18" fill="#0D1526" />
-      <circle cx="130" cy="88" r="88" fill="url(#auraBg)" />
+        <rect width="360" height="176" fill="#0D1526" />
+        <circle cx="180" cy="88" r="130" fill="url(#auraBg)" />
 
-      {/* Harmonic Orbit Rings */}
-      <g className={stressed ? "spin-fast" : "spin-slow"} style={{ transformOrigin: "130px 88px" }}>
-        <ellipse cx="130" cy="88" rx="92" ry="42" fill="none" stroke="rgba(255,255,255,0.13)" strokeWidth="1" strokeDasharray="4 5" />
-        <ellipse cx="130" cy="88" rx="68" ry="56" fill="none" stroke={stressed ? "rgba(255,141,40,0.34)" : "rgba(0,136,255,0.28)"} strokeWidth="1.2" />
-      </g>
+        <g className={stressed ? "spin-fast" : "spin-slow"} style={{ transformOrigin: "180px 88px" }}>
+          <ellipse cx="180" cy="88" rx="134" ry="48" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1.2" strokeDasharray="4 6" />
+          <ellipse cx="180" cy="88" rx="92" ry="62" fill="none" stroke={stressed ? "rgba(255,141,40,0.38)" : "rgba(0,136,255,0.32)"} strokeWidth="1.3" />
+        </g>
 
-      {/* Energy Bridge */}
-      <path
-        d={`M ${blueX} 88 Q 130 ${stressed ? 42 : 66} ${tealX} 88`}
-        fill="none"
-        stroke={stressed ? "#FF8D28" : "#4DA8FF"}
-        strokeWidth="2"
-        strokeDasharray="4 4"
-        opacity="0.72"
-      />
-      <path
-        d={`M ${blueX} 88 Q 130 ${stressed ? 134 : 110} ${tealX} 88`}
-        fill="none"
-        stroke="#32D2DC"
-        strokeWidth="1.6"
-        opacity="0.52"
-      />
+        <path d={`M ${blueX} 88 Q 180 ${stressed ? 34 : 62} ${tealX} 88`} fill="none" stroke={stressed ? "#FF8D28" : "#4DA8FF"} strokeWidth="2.2" strokeDasharray="4 4" opacity="0.78" />
+        <path d={`M ${blueX} 88 Q 180 ${stressed ? 142 : 114} ${tealX} 88`} fill="none" stroke="#32D2DC" strokeWidth="1.8" opacity="0.56" />
 
-      {/* Structure / Masculine Orb */}
-      <g className="float-a">
-        <circle
-          cx={blueX}
-          cy="88"
-          r={rBlue + 10}
-          fill={stressed ? "rgba(255,141,40,0.20)" : "rgba(0,136,255,0.20)"}
-          style={{ transition: "all 420ms cubic-bezier(0.22,1,0.36,1)" }}
-        />
-        <circle
-          cx={blueX}
-          cy="88"
-          r={rBlue}
-          fill="url(#orbBlue)"
-          style={{ transition: "all 420ms cubic-bezier(0.22,1,0.36,1)" }}
-        />
-        <text x={blueX} y="92" textAnchor="middle" fill="#FFFFFF" fontSize="12" fontWeight="700">
-          {stressed ? `${fRatio}%` : `${mRatio}%`}
-        </text>
-      </g>
+        <g className="float-a">
+          <circle cx={blueX} cy="88" r={rBlue + 12} fill={stressed ? "rgba(255,141,40,0.22)" : "rgba(0,136,255,0.22)"} style={{ transition: "all 420ms cubic-bezier(0.22,1,0.36,1)" }} />
+          <circle cx={blueX} cy="88" r={rBlue} fill="url(#orbBlue)" style={{ transition: "all 420ms cubic-bezier(0.22,1,0.36,1)" }} />
+          <text x={blueX} y="93" textAnchor="middle" fill="#FFFFFF" fontSize="14" fontWeight="800">
+            {stressed ? `${fRatio}%` : `${mRatio}%`}
+          </text>
+        </g>
 
-      {/* Intuition / Feminine Orb */}
-      <g className="float-b">
-        <circle
-          cx={tealX}
-          cy="88"
-          r={rTeal + 8}
-          fill="rgba(0,163,176,0.20)"
-          style={{ transition: "all 420ms cubic-bezier(0.22,1,0.36,1)" }}
-        />
-        <circle
-          cx={tealX}
-          cy="88"
-          r={rTeal}
-          fill="url(#orbTeal)"
-          style={{ transition: "all 420ms cubic-bezier(0.22,1,0.36,1)" }}
-        />
-        <text x={tealX} y="92" textAnchor="middle" fill="#FFFFFF" fontSize="12" fontWeight="700">
-          {stressed ? `${mRatio}%` : `${fRatio}%`}
-        </text>
-      </g>
+        <g className="float-b">
+          <circle cx={tealX} cy="88" r={rTeal + 10} fill="rgba(0,163,176,0.22)" style={{ transition: "all 420ms cubic-bezier(0.22,1,0.36,1)" }} />
+          <circle cx={tealX} cy="88" r={rTeal} fill="url(#orbTeal)" style={{ transition: "all 420ms cubic-bezier(0.22,1,0.36,1)" }} />
+          <text x={tealX} y="93" textAnchor="middle" fill="#FFFFFF" fontSize="14" fontWeight="800">
+            {stressed ? `${mRatio}%` : `${fRatio}%`}
+          </text>
+        </g>
+      </svg>
 
-      {/* Axis micro tags */}
-      <text x="16" y="22" fill="rgba(255,255,255,0.68)" fontSize="10" fontWeight="600">
-        {stressed ? "SHADOW FLIP · ACTIVE" : "AXIS · STRUCTURE × INTUITION"}
-      </text>
-      <circle cx="242" cy="18" r="4" fill={stressed ? "#FF8D28" : "#34C759"} className="pulse-dot" />
-    </svg>
+      <div className="hud-chip-tl" style={{ color: stressed ? "#FF9F0A" : "#4DA8FF" }}>
+        {stressed ? "SHADOW FLIP · ACTIVE" : "POLARITY FIELD"}
+      </div>
+      <div className="hud-chip-br num" style={{ color: stressed ? "#FF9F0A" : "#34C759" }}>
+        {stressed ? `${fRatio}% / ${mRatio}%` : `${mRatio}% / ${fRatio}%`}
+      </div>
+    </div>
   );
 }
 
-/* 2. MINDMIRROR — Pulsing Genius Neural Radar */
+/* 2. MINDMIRROR — Full-Bleed Pulsing Genius Neural Radar */
 export function MindMirrorWeb({ scores = null, activeKey = "einstein", compact = false }) {
   const s = scores || { einstein: 86, edison: 72, davinci: 78, tesla: 74 };
-  const norm = (v) => 16 + (Math.max(40, Math.min(98, v)) / 100) * 52;
-  const cx = 130, cy = 90;
+  const norm = (v) => 18 + (Math.max(40, Math.min(98, v)) / 100) * 52;
+  const cx = 180, cy = 88;
   const pts = {
     einstein: [cx, cy - norm(s.einstein)],
-    edison: [cx + norm(s.edison) * 1.18, cy],
+    edison: [cx + norm(s.edison) * 1.35, cy],
     davinci: [cx, cy + norm(s.davinci)],
-    tesla: [cx - norm(s.tesla) * 1.18, cy]
+    tesla: [cx - norm(s.tesla) * 1.35, cy]
   };
   const poly = `${pts.einstein[0]},${pts.einstein[1]} ${pts.edison[0]},${pts.edison[1]} ${pts.davinci[0]},${pts.davinci[1]} ${pts.tesla[0]},${pts.tesla[1]}`;
-  const h = compact ? 132 : 196;
+  const h = compact ? 156 : 210;
+  const activePct = s[activeKey] || 86;
 
   return (
-    <svg viewBox="0 0 260 176" width="100%" height={h} className="kinetic-svg" aria-label="Genius cognitive radar">
-      <defs>
-        <linearGradient id="webFill" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="rgba(0,136,255,0.48)" />
-          <stop offset="100%" stopColor="rgba(0,163,176,0.34)" />
-        </linearGradient>
-      </defs>
-      <rect width="260" height="176" rx="18" fill="#0D1526" />
+    <div className="art-canvas" style={{ height: h }}>
+      <svg viewBox="0 0 360 176" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-label="Genius cognitive radar">
+        <defs>
+          <linearGradient id="webFill" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="rgba(0,136,255,0.52)" />
+            <stop offset="100%" stopColor="rgba(0,163,176,0.38)" />
+          </linearGradient>
+          <radialGradient id="radarAura" cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stopColor="rgba(0,163,176,0.22)" />
+            <stop offset="100%" stopColor="rgba(13,21,38,0)" />
+          </radialGradient>
+        </defs>
+        <rect width="360" height="176" fill="#0D1526" />
+        <circle cx={cx} cy={cy} r="120" fill="url(#radarAura)" />
 
-      {/* Concentric Radar Rings */}
-      {[24, 44, 64].map((r) => (
-        <circle key={r} cx={cx} cy={cy} r={r} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="1" />
-      ))}
-      <line x1={cx} y1="20" x2={cx} y2="160" stroke="rgba(255,255,255,0.10)" strokeWidth="1" />
-      <line x1="48" y1={cy} x2="212" y2={cy} stroke="rgba(255,255,255,0.10)" strokeWidth="1" />
+        {[26, 46, 66].map((r) => (
+          <circle key={r} cx={cx} cy={cy} r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
+        ))}
+        <line x1={cx} y1="16" x2={cx} y2="160" stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
+        <line x1="72" y1={cy} x2="288" y2={cy} stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
 
-      {/* Rotating Radar Sweep */}
-      <g className="spin-radar" style={{ transformOrigin: `${cx}px ${cy}px` }}>
-        <path d={`M ${cx} ${cy} L ${cx} 24 A 66 66 0 0 1 ${cx + 46} ${cy - 46} Z`} fill="rgba(0,136,255,0.18)" />
-      </g>
+        <g className="spin-radar" style={{ transformOrigin: `${cx}px ${cy}px` }}>
+          <path d={`M ${cx} ${cy} L ${cx} 22 A 66 66 0 0 1 ${cx + 48} ${cy - 44} Z`} fill="rgba(0,136,255,0.24)" />
+        </g>
 
-      {/* Dynamic Polygon */}
-      <polygon
-        points={poly}
-        fill="url(#webFill)"
-        stroke="#4DA8FF"
-        strokeWidth="2.2"
-        style={{ transition: "all 360ms cubic-bezier(0.22,1,0.36,1)" }}
-      />
+        <polygon points={poly} fill="url(#webFill)" stroke="#4DA8FF" strokeWidth="2.4" style={{ transition: "all 360ms cubic-bezier(0.22,1,0.36,1)" }} />
 
-      {/* Genius Nodes */}
-      {[
-        { k: "einstein", lbl: "EINSTEIN", tx: cx, ty: 15, anchor: "middle" },
-        { k: "edison", lbl: "EDISON", tx: 248, ty: cy + 4, anchor: "end" },
-        { k: "davinci", lbl: "DA VINCI", tx: cx, ty: 170, anchor: "middle" },
-        { k: "tesla", lbl: "TESLA", tx: 12, ty: cy + 4, anchor: "start" }
-      ].map((n) => {
-        const [px, py] = pts[n.k];
-        const isAct = activeKey === n.k;
-        return (
-          <g key={n.k}>
-            {isAct && <circle cx={px} cy={py} r="10" fill="rgba(52,199,89,0.28)" className="pulse-dot" />}
-            <circle cx={px} cy={py} r={isAct ? 5.5 : 4} fill={isAct ? "#34C759" : "#FFFFFF"} stroke="#0D1526" strokeWidth="1.5" />
-            <text x={n.tx} y={n.ty} textAnchor={n.anchor} fill={isAct ? "#34C759" : "rgba(255,255,255,0.68)"} fontSize="9.5" fontWeight="700">
-              {n.lbl}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
+        {[
+          { k: "einstein", lbl: "EINSTEIN", tx: cx, ty: 14, anchor: "middle" },
+          { k: "edison", lbl: "EDISON", tx: 334, ty: cy + 4, anchor: "end" },
+          { k: "davinci", lbl: "DA VINCI", tx: cx, ty: 170, anchor: "middle" },
+          { k: "tesla", lbl: "TESLA", tx: 26, ty: cy + 4, anchor: "start" }
+        ].map((n) => {
+          const [px, py] = pts[n.k];
+          const isAct = activeKey === n.k;
+          return (
+            <g key={n.k}>
+              {isAct && <circle cx={px} cy={py} r="11" fill="rgba(52,199,89,0.30)" className="pulse-dot" />}
+              <circle cx={px} cy={py} r={isAct ? 6 : 4.2} fill={isAct ? "#34C759" : "#FFFFFF"} stroke="#0D1526" strokeWidth="1.5" />
+              <text x={n.tx} y={n.ty} textAnchor={n.anchor} fill={isAct ? "#34C759" : "rgba(255,255,255,0.72)"} fontSize="10" fontWeight="800">
+                {n.lbl}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+
+      <div className="hud-chip-tl">NEURAL RADAR</div>
+      <div className="hud-chip-br num">{activeKey.toUpperCase()} {activePct}%</div>
+    </div>
   );
 }
 
-/* 3. FIRSTGLANCE — Live 0.3s Biometric Viewfinder + Laser Sweep */
+/* 3. FIRSTGLANCE — Full-Bleed Live 0.3s Biometric Viewfinder + Laser Sweep */
 export function FirstGlanceHUD({ score = 84, boost = 0, photoPreview = "", compact = false }) {
   const displayScore = Math.min(99, Number(score || 82) + Math.round(boost * 0.14));
-  const h = compact ? 132 : 196;
+  const h = compact ? 156 : 210;
 
   return (
-    <div className="glance-hud" style={{ height: h }}>
+    <div className="art-canvas glance-hud" style={{ height: h }}>
       {photoPreview ? (
         <img
           src={photoPreview}
@@ -218,29 +181,26 @@ export function FirstGlanceHUD({ score = 84, boost = 0, photoPreview = "", compa
           }}
         />
       ) : (
-        <svg viewBox="0 0 260 176" width="100%" height="100%" className="kinetic-svg" aria-label="FirstGlance biometric scan">
+        <svg viewBox="0 0 360 176" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-label="FirstGlance biometric scan">
           <defs>
-            <radialGradient id="faceGlow" cx="50%" cy="44%" r="52%">
-              <stop offset="0%" stopColor="rgba(0,136,255,0.34)" />
+            <radialGradient id="faceGlow" cx="50%" cy="46%" r="54%">
+              <stop offset="0%" stopColor="rgba(0,136,255,0.36)" />
               <stop offset="100%" stopColor="rgba(13,21,38,0)" />
             </radialGradient>
           </defs>
-          <rect width="260" height="176" fill="#0D1526" />
-          <circle cx="130" cy="86" r="76" fill="url(#faceGlow)" />
-          {/* Biometric Mesh Contour */}
-          <ellipse cx="130" cy="78" rx="34" ry="44" fill="none" stroke="rgba(77,168,255,0.52)" strokeWidth="1.4" strokeDasharray="3 3" />
-          <path d="M 80 166 C 84 134, 104 124, 130 124 C 156 124, 176 134, 180 166" fill="none" stroke="rgba(77,168,255,0.42)" strokeWidth="1.4" />
-          {/* Symmetry axis & eye nodes */}
-          <line x1="130" y1="30" x2="130" y2="128" stroke="rgba(50,210,220,0.45)" strokeWidth="1" strokeDasharray="2 3" />
-          <line x1="94" y1="72" x2="166" y2="72" stroke="rgba(50,210,220,0.45)" strokeWidth="1" strokeDasharray="2 3" />
-          <circle cx="116" cy="72" r="3.5" fill="#32D2DC" />
-          <circle cx="144" cy="72" r="3.5" fill="#32D2DC" />
-          <circle cx="130" cy="90" r="2.8" fill="#4DA8FF" />
-          <path d="M 118 103 Q 130 110 142 103" fill="none" stroke="#34C759" strokeWidth="1.8" strokeLinecap="round" />
+          <rect width="360" height="176" fill="#0D1526" />
+          <circle cx="180" cy="86" r="108" fill="url(#faceGlow)" />
+          <ellipse cx="180" cy="78" rx="36" ry="46" fill="none" stroke="rgba(77,168,255,0.58)" strokeWidth="1.5" strokeDasharray="3 3" />
+          <path d="M 122 168 C 128 134, 152 124, 180 124 C 208 124, 232 134, 238 168" fill="none" stroke="rgba(77,168,255,0.46)" strokeWidth="1.5" />
+          <line x1="180" y1="28" x2="180" y2="128" stroke="rgba(50,210,220,0.45)" strokeWidth="1" strokeDasharray="2 3" />
+          <line x1="140" y1="72" x2="220" y2="72" stroke="rgba(50,210,220,0.45)" strokeWidth="1" strokeDasharray="2 3" />
+          <circle cx="165" cy="72" r="3.8" fill="#32D2DC" />
+          <circle cx="195" cy="72" r="3.8" fill="#32D2DC" />
+          <circle cx="180" cy="90" r="3" fill="#4DA8FF" />
+          <path d="M 167 104 Q 180 112 193 104" fill="none" stroke="#34C759" strokeWidth="2" strokeLinecap="round" />
         </svg>
       )}
 
-      {/* Corner Viewfinder Brackets + Live Sweeping Laser */}
       <div className="hud-brackets">
         <span className="tl" /><span className="tr" /><span className="bl" /><span className="br" />
       </div>
@@ -251,41 +211,50 @@ export function FirstGlanceHUD({ score = 84, boost = 0, photoPreview = "", compa
   );
 }
 
-/* 4. MINDAGE — Kinetic Concentric Temporal Orbits */
+/* 4. MINDAGE — Full-Bleed Kinetic Concentric Temporal Orbits */
 export function MindAgeOrbits({ bio = 26, mental = 34, finAge = 31, compact = false }) {
-  const h = compact ? 132 : 196;
+  const h = compact ? 156 : 210;
+  const cx = 180, cy = 88;
   return (
-    <svg viewBox="0 0 260 176" width="100%" height={h} className="kinetic-svg" aria-label="MindAge concentric orbits">
-      <rect width="260" height="176" rx="18" fill="#0D1526" />
-      <g className="spin-slow" style={{ transformOrigin: "130px 88px" }}>
-        <circle cx="130" cy="88" r="68" fill="none" stroke="rgba(52,199,89,0.34)" strokeWidth="2.5" strokeDasharray="96 34" />
-        <circle cx="198" cy="88" r="4.5" fill="#34C759" />
-      </g>
-      <g className="spin-rev" style={{ transformOrigin: "130px 88px" }}>
-        <circle cx="130" cy="88" r="50" fill="none" stroke="rgba(0,136,255,0.65)" strokeWidth="3" strokeDasharray="110 38" />
-        <circle cx="130" cy="38" r="4.5" fill="#4DA8FF" />
-      </g>
-      <g className="spin-med" style={{ transformOrigin: "130px 88px" }}>
-        <circle cx="130" cy="88" r="33" fill="none" stroke="rgba(50,210,220,0.62)" strokeWidth="2.5" strokeDasharray="65 26" />
-        <circle cx="97" cy="88" r="4" fill="#32D2DC" />
-      </g>
+    <div className="art-canvas" style={{ height: h }}>
+      <svg viewBox="0 0 360 176" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-label="MindAge concentric orbits">
+        <defs>
+          <radialGradient id="ageGlow" cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stopColor="rgba(52,199,89,0.22)" />
+            <stop offset="100%" stopColor="rgba(13,21,38,0)" />
+          </radialGradient>
+        </defs>
+        <rect width="360" height="176" fill="#0D1526" />
+        <circle cx={cx} cy={cy} r="120" fill="url(#ageGlow)" />
 
-      <text x="130" y="84" textAnchor="middle" fill="#FFFFFF" fontSize="24" fontWeight="800" className="num">
-        {mental}
-      </text>
-      <text x="130" y="100" textAnchor="middle" fill="rgba(255,255,255,0.62)" fontSize="9.5" fontWeight="700">
-        MENTAL AGE
-      </text>
+        <g className="spin-slow" style={{ transformOrigin: `${cx}px ${cy}px` }}>
+          <circle cx={cx} cy={cy} r="70" fill="none" stroke="rgba(52,199,89,0.38)" strokeWidth="2.8" strokeDasharray="108 36" />
+          <circle cx={cx + 70} cy={cy} r="5" fill="#34C759" />
+        </g>
+        <g className="spin-rev" style={{ transformOrigin: `${cx}px ${cy}px` }}>
+          <circle cx={cx} cy={cy} r="52" fill="none" stroke="rgba(0,136,255,0.72)" strokeWidth="3.2" strokeDasharray="116 38" />
+          <circle cx={cx} cy={cy - 52} r="5" fill="#4DA8FF" />
+        </g>
+        <g className="spin-med" style={{ transformOrigin: `${cx}px ${cy}px` }}>
+          <circle cx={cx} cy={cy} r="35" fill="none" stroke="rgba(50,210,220,0.68)" strokeWidth="2.6" strokeDasharray="68 28" />
+          <circle cx={cx - 35} cy={cy} r="4.5" fill="#32D2DC" />
+        </g>
 
-      {/* Bottom mini legend */}
-      <text x="16" y="164" fill="#32D2DC" fontSize="10" fontWeight="700">ID {bio}</text>
-      <text x="130" y="164" textAnchor="middle" fill="#4DA8FF" fontSize="10" fontWeight="700">EMO {mental}</text>
-      <text x="244" y="164" textAnchor="end" fill="#34C759" fontSize="10" fontWeight="700">FIN {finAge}</text>
-    </svg>
+        <text x={cx} y="85" textAnchor="middle" fill="#FFFFFF" fontSize="26" fontWeight="800" className="num">
+          {mental}
+        </text>
+        <text x={cx} y="101" textAnchor="middle" fill="rgba(255,255,255,0.68)" fontSize="9.5" fontWeight="700">
+          MENTAL AGE
+        </text>
+      </svg>
+
+      <div className="hud-chip-tl">3-AGE ORBIT</div>
+      <div className="hud-chip-br num">ID {bio} · FIN {finAge}</div>
+    </div>
   );
 }
 
-/* 5. CINEMATIC 2.0s REVEAL CEREMONY (Anticipation Engine) */
+/* 5. CINEMATIC 1.85s REVEAL CEREMONY (Anticipation Engine) */
 export function ScanCeremony({ appKey = "polarity", lang = "vi" }) {
   const en = lang === "en";
   const [step, setStep] = useState(0);
@@ -302,8 +271,8 @@ export function ScanCeremony({ appKey = "polarity", lang = "vi" }) {
       ];
 
   useEffect(() => {
-    const t1 = setTimeout(() => setStep(1), 650);
-    const t2 = setTimeout(() => setStep(2), 1300);
+    const t1 = setTimeout(() => setStep(1), 620);
+    const t2 = setTimeout(() => setStep(2), 1240);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
