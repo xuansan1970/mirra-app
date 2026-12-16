@@ -1,13 +1,17 @@
 import React, { useState } from "react";
 import { api } from "../lib/api";
 import { APPS, DAILY_MOODS, UI } from "../data/appsData";
-import { AppGlyph, CheckIcon, CopyIcon, DnaIcon, PrintIcon, PulseIcon } from "./Icons";
-import { IdentityRadarChart } from "./Visuals";
+import { copyText } from "../lib/clipboard";
+import { downloadDnaCardPng } from "../lib/storyExport";
+import { AppGlyph, CheckIcon, CopyIcon, DnaIcon, DownloadIcon, ImageIcon, PrintIcon, PulseIcon } from "./Icons";
+import { GlassButtonGroup } from "./GlassPrimitives";
+import { IdentityRadarChart, PulseTimeline } from "./Visuals";
 
 export function SynthesisView({
   lang = "vi",
+  dark = false,
   synthesis = null,
-  daily = { today: null, streak: 0, recent: [] },
+  daily = { today: null, streak: 0, longest_streak: 0, total_checkins: 0, recent: [] },
   onDailyUpdated,
   onStartApp,
   onShowToast
@@ -30,18 +34,18 @@ export function SynthesisView({
     }
   }
 
-  function copyBlueprint() {
+  async function copyBlueprint() {
     if (!synthesis) return;
     const text = [
-      `MIRRA DNA · ${synthesis.archetype}`,
+      `MIRRA DNA — ${synthesis.archetype}`,
       synthesis.tagline,
-      synthesis.superpower ? `${en ? "Superpower" : "Thế mạnh cốt lõi"}: ${synthesis.superpower}` : "",
-      synthesis.cross_blindspot ? `${en ? "Hidden Pattern" : "Điểm mù giao thoa"}: ${synthesis.cross_blindspot}` : "",
+      synthesis.superpower ? `${en ? "Core Leverage" : "Thế mạnh cốt lõi"}: ${synthesis.superpower}` : "",
+      synthesis.cross_blindspot ? `${en ? "Cross-App Blindspot" : "Điểm mù giao thoa"}: ${synthesis.cross_blindspot}` : "",
       ...(synthesis.weekly_ritual || []).map((r, i) => `${i + 1}. ${r}`)
     ]
       .filter(Boolean)
       .join("\n");
-    navigator.clipboard?.writeText(text).catch(() => {});
+    await copyText(text);
     setCopied(true);
     onShowToast?.(t.copied);
     setTimeout(() => setCopied(false), 2000);
@@ -53,11 +57,15 @@ export function SynthesisView({
 
   return (
     <div className="stack-lg">
-      {/* Daily Mirror Pulse (10-second check-in retention loop) */}
-      <section className="card">
+      {/* DAILY MIRROR PULSE + 7-DAY TIMELINE */}
+      <section className="card rail-frame">
+        <span className="rivet rivet-tl" aria-hidden="true" />
+        <span className="rivet rivet-tr" aria-hidden="true" />
+        <span className="rivet rivet-bl" aria-hidden="true" />
+        <span className="rivet rivet-br" aria-hidden="true" />
         <div className="row-between">
           <div className="row">
-            <div className="app-tab-ic">
+            <div className="ic-box">
               <PulseIcon />
             </div>
             <div className="stack-xs">
@@ -65,10 +73,17 @@ export function SynthesisView({
               <p className="t-sm">{t.dailySub}</p>
             </div>
           </div>
-          <span className="badge badge-blue num">
-            <span className="dot" />
-            {en ? `${daily?.streak || 0}-day streak` : `Chuỗi ${daily?.streak || 0} ngày`}
-          </span>
+          <div className="row-wrap">
+            <span className="badge badge-blue num">
+              <span className="dot" />
+              {en ? `${daily?.streak || 0}-day streak` : `Chuỗi ${daily?.streak || 0} ngày`}
+            </span>
+            {(daily?.longest_streak || 0) > 1 && (
+              <span className="badge badge-neu num">
+                {en ? `Best ${daily.longest_streak}d` : `Kỷ lục ${daily.longest_streak} ngày`}
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="mood-grid">
@@ -79,13 +94,13 @@ export function SynthesisView({
                 key={m.key}
                 type="button"
                 className="mood-btn"
+                data-glass="clear"
+                data-glass-pull="1"
                 aria-pressed={active}
                 disabled={busyMood === m.key}
                 onClick={() => handleMoodClick(m.key)}
               >
-                <strong className="t-sm" style={{ color: active ? "var(--accent)" : "var(--i-label)" }}>
-                  {m.label}
-                </strong>
+                <strong className={`t-sm ${active ? "ink-accent" : "ink-strong"}`}>{m.label}</strong>
                 <span className="t-xs">{m.desc}</span>
               </button>
             );
@@ -101,29 +116,67 @@ export function SynthesisView({
             <p className="t-body-strong">{todayEntry.insight.reflection}</p>
             <div className="card-elevated">
               <span className="t-label">{en ? "3-Minute Micro-Action" : "Hành động 3 phút ngay lúc này"}</span>
-              <p className="t-sm" style={{ color: "var(--i-label)" }}>{todayEntry.insight.micro_action}</p>
+              <p className="t-sm ink-strong">{todayEntry.insight.micro_action}</p>
             </div>
           </div>
         )}
+
+        <PulseTimeline recent={daily?.recent || []} lang={lang} />
       </section>
 
-      {/* Cross-App MIRRA Identity Blueprint */}
-      <section className="stage">
+      {/* CROSS-APP MIRRA DNA BLUEPRINT */}
+      <section className="stage tone-cobalt">
+        <span className="rivet rivet-tl" aria-hidden="true" />
+        <span className="rivet rivet-tr" aria-hidden="true" />
+        <span className="rivet rivet-bl" aria-hidden="true" />
+        <span className="rivet rivet-br" aria-hidden="true" />
         <div className="stage-head">
-          <span className="badge badge-blue">
-            <span className="dot" />
-            MIRRA DNA · {completedCount}/4
-          </span>
+          <div className="row-wrap">
+            <span className="badge badge-blue">
+              <span className="dot" />
+              MIRRA DNA ({completedCount}/4)
+            </span>
+            {completedCount > 0 && (
+              <span className="t-xs num">
+                {en ? `Average ${synthesis.overall_index}/100` : `Trung bình ${synthesis.overall_index}/100`}
+              </span>
+            )}
+          </div>
+
           {completedCount > 0 && (
             <div className="btn-row no-print">
-              <button type="button" className="btn btn-sm btn-outline" onClick={copyBlueprint}>
+              <button type="button" className="btn btn-sm btn-pri" data-glass="tinted" data-glass-pull="1" onClick={copyBlueprint}>
                 {copied ? <CheckIcon /> : <CopyIcon />}
                 {copied ? t.copied : t.copyResult}
               </button>
-              <button type="button" className="btn btn-sm btn-neu" onClick={() => window.print()}>
-                <PrintIcon />
-                {t.printPdf}
-              </button>
+              <GlassButtonGroup>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    downloadDnaCardPng(synthesis, dark, "story");
+                    onShowToast?.(en ? "Saved DNA Story 9:16." : "Đã tải ảnh DNA Story 9:16.");
+                  }}
+                >
+                  <DownloadIcon />
+                  {t.saveStory}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    downloadDnaCardPng(synthesis, dark, "square");
+                    onShowToast?.(en ? "Saved DNA Card 1:1." : "Đã tải ảnh DNA 1:1.");
+                  }}
+                >
+                  <ImageIcon />
+                  {t.saveSquare}
+                </button>
+                <button type="button" className="btn btn-sm" onClick={() => window.print()}>
+                  <PrintIcon />
+                  {t.printPdf}
+                </button>
+              </GlassButtonGroup>
             </div>
           )}
         </div>
@@ -132,7 +185,7 @@ export function SynthesisView({
           <div className="hero-split">
             <div className="stack-md align-start">
               <div className="row">
-                <div className="app-tab-ic" style={{ background: "var(--accent)", color: "#FFFFFF" }}>
+                <div className="ic-box ic-box-solid">
                   <DnaIcon />
                 </div>
                 <div className="stack-xs">
@@ -152,7 +205,16 @@ export function SynthesisView({
               )}
 
               {completedCount === 0 ? (
-                <p className="t-body">{synthesis?.tagline || t.dnaSub}</p>
+                <div className="stack-sm">
+                  <p className="t-body">{synthesis?.tagline || t.dnaSub}</p>
+                  <button
+                    type="button"
+                    className="btn btn-md btn-pri btn-fit"
+                    onClick={() => onStartApp?.("polarity")}
+                  >
+                    {en ? "Start With Polarity (30s)" : "Bắt đầu từ Polarity (30 giây)"}
+                  </button>
+                </div>
               ) : (
                 <div className="stack-sm">
                   <div className="card-soft">
@@ -167,9 +229,9 @@ export function SynthesisView({
               )}
             </div>
 
-            <div className="mini-tool">
+            <div className="lg-stage-well">
               <div className="row-between">
-                <strong className="t-sm" style={{ color: "var(--i-label)" }}>
+                <strong className="t-sm ink-strong">
                   {en ? "4-Pillar Identity Radar" : "Biểu đồ Radar 4 Trụ Cột"}
                 </strong>
                 <span className="badge badge-neu num">{completedCount}/4</span>
@@ -178,39 +240,42 @@ export function SynthesisView({
             </div>
           </div>
 
-          {/* 4-App Completion Grid */}
           <div className="dna-pillar-grid">
-            {pillars.map((p) => (
-              <div key={p.key} className={`dna-pillar ${p.done ? "done" : ""}`}>
-                <div className="row-between">
-                  <div className="app-tab-ic">
-                    <AppGlyph appKey={p.key} />
+            {pillars.map((p) => {
+              const tone = APPS[p.key]?.tone || "cobalt";
+              return (
+                <div key={p.key} className={`dna-pillar tone-${tone} ${p.done ? "done" : ""}`}>
+                  <div className="row-between">
+                    <div className="ic-box">
+                      <AppGlyph appKey={p.key} />
+                    </div>
+                    {p.done ? (
+                      <span className="badge badge-green num">{p.score}/100</span>
+                    ) : (
+                      <span className="badge badge-neu">{en ? "Pending" : "Chưa đo"}</span>
+                    )}
                   </div>
-                  {p.done ? (
-                    <span className="badge badge-green num">{p.score}</span>
-                  ) : (
-                    <span className="badge badge-neu">{en ? "Pending" : "Chưa đo"}</span>
-                  )}
+                  <div className="stack-xs">
+                    <strong className="t-sm ink-strong">{APPS[p.key]?.name}</strong>
+                    <span className="t-xs">{p.label}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${p.done ? "btn-neu" : "btn-pri"} btn-full no-print`}
+                    onClick={() => onStartApp?.(p.key)}
+                  >
+                    {p.done ? (en ? "Retake" : "Đo lại") : (en ? "Start 30s" : "Đo ngay")}
+                  </button>
                 </div>
-                <div className="stack-xs">
-                  <strong className="t-sm" style={{ color: "var(--i-label)" }}>{APPS[p.key]?.name}</strong>
-                  <span className="t-xs">{p.label}</span>
-                </div>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${p.done ? "btn-neu" : "btn-pri"} btn-full no-print`}
-                  onClick={() => onStartApp?.(p.key)}
-                >
-                  {p.done ? (en ? "Retake" : "Đo lại") : (en ? "Start 30s" : "Đo ngay")}
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
-          {/* Weekly Ritual */}
           {(synthesis?.weekly_ritual?.length || 0) > 0 && (
             <div className="card-soft stack-sm">
-              <strong className="t-h3">{en ? "Your Personalized Weekly Operating Rhythm" : "Nhịp vận hành tuần tối ưu cho hồ sơ của bạn"}</strong>
+              <strong className="t-h3">
+                {en ? "Your Personalized Weekly Operating Rhythm" : "Nhịp vận hành tuần tối ưu cho hồ sơ của bạn"}
+              </strong>
               <ul className="clean-list">
                 {synthesis.weekly_ritual.map((item, idx) => (
                   <li key={idx}>{item}</li>

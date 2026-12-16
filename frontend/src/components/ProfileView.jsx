@@ -1,11 +1,15 @@
-import React, { useMemo, useState } from "react";
-import { api } from "../lib/api";
+import React, { useEffect, useMemo, useState } from "react";
+import { api, getTransportMode } from "../lib/api";
 import { APPS, UI } from "../data/appsData";
+import { copyText, downloadJsonFile } from "../lib/clipboard";
 import { downloadStoryPng } from "../lib/storyExport";
 import { fmtUsd, fmtVnd } from "./PaywallSheet";
+import { GlassSwitch, GlassTabs } from "./GlassPrimitives";
+import { DeltaComparePanel } from "./Visuals";
 import {
   AlertIcon,
   CheckIcon,
+  CompareIcon,
   CopyIcon,
   DownloadIcon,
   KeyIcon,
@@ -33,32 +37,84 @@ export function ProfileView({
   onCopySummary,
   copiedId = "",
   onReloadSession,
+  onResetDevice,
   onShowToast
 }) {
   const t = UI[lang];
   const en = lang === "en";
   const [filterApp, setFilterApp] = useState("all");
+  const [sortBy, setSortBy] = useState("newest");
   const [search, setSearch] = useState("");
   const [nameInput, setNameInput] = useState(user?.display_name || "");
   const [emailInput, setEmailInput] = useState(user?.email || "");
   const [savingProfile, setSavingProfile] = useState(false);
 
+  // Sync form inputs cleanly whenever user session loads or restores
+  useEffect(() => {
+    setNameInput(user?.display_name || "");
+    setEmailInput(user?.email || "");
+  }, [user?.id, user?.display_name, user?.email]);
+
+  // Side-by-side comparison mode
+  const [compareMode, setCompareMode] = useState(false);
+  const [compareIds, setCompareIds] = useState([]);
+  const [comparison, setComparison] = useState(null);
+  const [compareErr, setCompareErr] = useState("");
+
   const [restoreInput, setRestoreInput] = useState("");
   const [restoring, setRestoring] = useState(false);
   const [restoreErr, setRestoreErr] = useState("");
   const [copiedKey, setCopiedKey] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   const filteredHistory = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return history.filter((item) => {
+    const list = history.filter((item) => {
       if (filterApp !== "all" && item.app_key !== filterApp) return false;
       if (!q) return true;
       const appName = (APPS[item.app_key]?.name || item.app_key).toLowerCase();
       const title = (item.result?.title || "").toLowerCase();
       const hero = (item.result?.hero_num || "").toLowerCase();
-      return appName.includes(q) || title.includes(q) || hero.includes(q);
+      const note = (item.note || "").toLowerCase();
+      return appName.includes(q) || title.includes(q) || hero.includes(q) || note.includes(q);
     });
-  }, [history, filterApp, search]);
+    if (sortBy === "score") {
+      return [...list].sort((a, b) => Number(b.result?.metrics?.score || 0) - Number(a.result?.metrics?.score || 0));
+    }
+    return list;
+  }, [history, filterApp, search, sortBy]);
+
+  async function toggleComparePick(item) {
+    setCompareErr("");
+    if (compareIds.includes(item.id)) {
+      setCompareIds((prev) => prev.filter((id) => id !== item.id));
+      setComparison(null);
+      return;
+    }
+    if (compareIds.length === 1) {
+      const first = history.find((h) => h.id === compareIds[0]);
+      if (first && first.app_key !== item.app_key) {
+        setCompareErr(
+          en
+            ? `Pick another ${APPS[first.app_key]?.name} assessment to compare side-by-side.`
+            : `Hãy chọn thêm 1 hồ sơ ${APPS[first.app_key]?.name} khác để so sánh cùng ứng dụng.`
+        );
+        return;
+      }
+      const next = [compareIds[0], item.id];
+      setCompareIds(next);
+      try {
+        const res = await api.compareAssessments(next[0], next[1], lang);
+        setComparison(res.comparison);
+      } catch (e) {
+        setCompareErr(e.message || "Error");
+      }
+      return;
+    }
+    setCompareIds([item.id]);
+    setComparison(null);
+  }
 
   async function handleSaveProfile(e) {
     e.preventDefault();
@@ -89,8 +145,8 @@ export function ProfileView({
       setRestoreInput("");
       onShowToast?.(
         en
-          ? `Restored access (${res.restored_count} items synced).`
-          : `Khôi phục thành công (${res.restored_count} quyền mở khoá được đồng bộ).`
+          ? `Restored access and history (${res.restored_count} items synced).`
+          : `Khôi phục thành công (${res.restored_count} mục đã đồng bộ sang máy này).`
       );
     } catch (err) {
       setRestoreErr(err.message || (en ? "Invalid recovery key." : "Mã khôi phục không hợp lệ."));
@@ -99,18 +155,46 @@ export function ProfileView({
     }
   }
 
-  function copyRecoveryKey() {
+  async function copyRecoveryKey() {
     if (!user?.recovery_key) return;
-    navigator.clipboard?.writeText(user.recovery_key).catch(() => {});
+    await copyText(user.recovery_key);
     setCopiedKey(true);
     onShowToast?.(t.copied);
     setTimeout(() => setCopiedKey(false), 2000);
   }
 
+  async function handleExportJson() {
+    setExporting(true);
+    try {
+      const bundle = await api.exportData(lang);
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadJsonFile(bundle, `mirra-backup-${stamp}.json`);
+      onShowToast?.(en ? "Exported JSON backup." : "Đã tải file sao lưu JSON.");
+    } catch (e) {
+      onShowToast?.(e.message || "Error");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  const orderTitle = (ord) => {
+    if (en && ord.label_en) return ord.label_en;
+    if (!en && ord.label_vi) return ord.label_vi;
+    const spec = pricing[ord.product_key];
+    if (spec) return en ? spec.label_en : spec.label_vi;
+    return ord.product_key;
+  };
+
+  const transport = getTransportMode();
+
   return (
     <div className="stack-lg">
-      {/* Saved History Vault */}
-      <section className="card">
+      {/* SAVED HISTORY VAULT */}
+      <section className="card rail-frame">
+        <span className="rivet rivet-tl" aria-hidden="true" />
+        <span className="rivet rivet-tr" aria-hidden="true" />
+        <span className="rivet rivet-bl" aria-hidden="true" />
+        <span className="rivet rivet-br" aria-hidden="true" />
         <div className="row-between">
           <div className="stack-xs">
             <h1 className="t-h1">{t.profileTitle}</h1>
@@ -118,37 +202,96 @@ export function ProfileView({
               {en ? `${history.length} saved assessments` : `${history.length} hồ sơ đã lưu`}
             </span>
           </div>
-          {isPro ? (
-            <span className="badge badge-green">
-              <span className="dot" />
-              {t.proBadgeFull}
-            </span>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-sm btn-pri"
-              onClick={() => onOpenPaywall("pro_unlimited", "pro_unlimited")}
-            >
-              <SparkIcon />
-              {t.quotaCta}
+          <div className="btn-row">
+            {history.length >= 2 && (
+              <button
+                type="button"
+                className={`btn btn-sm ${compareMode ? "btn-pri" : "btn-outline"}`}
+                onClick={() => {
+                  setCompareMode((v) => !v);
+                  setCompareIds([]);
+                  setComparison(null);
+                  setCompareErr("");
+                }}
+              >
+                <CompareIcon />
+                {compareMode ? t.compareDone : t.compareBtn}
+              </button>
+            )}
+            <button type="button" className="btn btn-sm btn-neu" onClick={handleExportJson} disabled={exporting}>
+              <DownloadIcon />
+              {t.exportJson}
             </button>
-          )}
+            {isPro ? (
+              <span className="badge badge-green">
+                <span className="dot" />
+                {t.proBadgeFull}
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-sm btn-pri"
+                onClick={() => onOpenPaywall("pro_unlimited", "pro_unlimited")}
+              >
+                <SparkIcon />
+                {t.quotaCta}
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Search + Filter Controls */}
+        {compareMode && (
+          <div className="card-soft">
+            <span className="t-sm ink-strong">
+              {en
+                ? `Select 2 assessments of the same app to compare (${compareIds.length}/2 selected).`
+                : `Chọn 2 lần đo thuộc cùng 1 ứng dụng để đối chiếu thay đổi (${compareIds.length}/2 đã chọn).`}
+            </span>
+          </div>
+        )}
+
+        {compareErr && (
+          <div className="error-box" role="alert">
+            <AlertIcon />
+            <span>{compareErr}</span>
+          </div>
+        )}
+
+        <DeltaComparePanel
+          comparison={comparison}
+          lang={lang}
+          onClose={() => {
+            setComparison(null);
+            setCompareIds([]);
+          }}
+        />
+
+        {/* Search + Filter + Sort Controls */}
         {history.length > 0 && (
-          <div className="row-between">
-            <div className="search-wrap">
-              <span className="search-ic">
-                <SearchIcon />
-              </span>
-              <input
-                type="search"
-                className="input search-input"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t.searchPlaceholder}
-                aria-label={t.searchPlaceholder}
+          <div className="stack-sm">
+            <div className="row-between">
+              <div className="search-wrap">
+                <span className="search-ic">
+                  <SearchIcon />
+                </span>
+                <input
+                  type="search"
+                  className="input search-input"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={t.searchPlaceholder}
+                  aria-label={t.searchPlaceholder}
+                />
+              </div>
+              <GlassTabs
+                value={sortBy}
+                onChange={setSortBy}
+                size="sm"
+                ariaLabel={en ? "Sort order" : "Sắp xếp"}
+                options={[
+                  { value: "newest", label: t.sortNewest },
+                  { value: "score", label: t.sortScore }
+                ]}
               />
             </div>
             <div className="persona-chips" role="group" aria-label={en ? "Filter by app" : "Lọc theo ứng dụng"}>
@@ -177,64 +320,90 @@ export function ProfileView({
           </div>
         ) : (
           <div className="grid g2">
-            {filteredHistory.map((item) => (
-              <article key={item.id} className="card-soft stack-sm">
-                <div className="row-between">
-                  <span className="badge badge-blue">{APPS[item.app_key]?.name || item.app_key}</span>
-                  <div className="row-wrap">
-                    <span className={`badge ${item.result.main_unlocked ? "badge-green" : "badge-neu"}`}>
-                      {item.result.main_unlocked ? t.fullOpen : "50%"}
-                    </span>
-                    <span className="t-xs num">{String(item.created_at || "").slice(0, 10)}</span>
+            {filteredHistory.map((item) => {
+              const picked = compareIds.includes(item.id);
+              const tone = APPS[item.app_key]?.tone || "cobalt";
+              return (
+                <article
+                  key={item.id}
+                  className={`card-soft stack-sm tone-${tone} ${picked ? "history-card-selected" : ""}`}
+                >
+                  <div className="row-between">
+                    <span className="badge badge-lens">{APPS[item.app_key]?.name || item.app_key}</span>
+                    <div className="row-wrap">
+                      <span className={`badge ${item.result.main_unlocked ? "badge-green" : "badge-neu"}`}>
+                        {item.result.main_unlocked ? t.fullOpen : "50%"}
+                      </span>
+                      <span className="t-xs num">{String(item.created_at || "").slice(0, 10)}</span>
+                    </div>
                   </div>
-                </div>
-                <div className="row">
-                  <strong className="num t-score-md">{item.result.hero_num}</strong>
-                  <strong className="t-h3 grow-min0 truncate">{item.result.title}</strong>
-                </div>
-                <p className="t-sm">{item.result.half_free}</p>
-                <div className="btn-row">
-                  <button type="button" className="btn btn-sm btn-pri" onClick={() => onOpenAssessment(item)}>
-                    {en ? "Open Report" : "Xem lại"}
-                  </button>
-                  <button type="button" className="btn btn-sm btn-outline" onClick={() => onCopySummary(item)}>
-                    {copiedId === item.id ? <CheckIcon /> : <CopyIcon />}
-                    {copiedId === item.id ? t.copied : t.copyShort}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-neu"
-                    onClick={() => {
-                      downloadStoryPng(item.result, APPS[item.app_key]?.name || "MIRRA", dark, "story");
-                      onShowToast?.(en ? "Saved 9:16 Story PNG." : "Đã tải ảnh Story 9:16.");
-                    }}
-                  >
-                    <DownloadIcon />
-                    9:16
-                  </button>
-                  <button type="button" className="btn btn-sm btn-danger" onClick={() => onDeleteHistory(item)}>
-                    {t.delete}
-                  </button>
-                </div>
-              </article>
-            ))}
+                  <div className="row">
+                    <strong className="num t-score-md ink-lens">{item.result.hero_num}</strong>
+                    <strong className="t-h3 grow-min0 truncate">{item.result.title}</strong>
+                  </div>
+                  <p className="t-sm">{item.result.half_free}</p>
+                  {item.note && (
+                    <p className="archive-note">
+                      <strong>{en ? "Note: " : "Ghi chú: "}</strong>
+                      {item.note}
+                    </p>
+                  )}
+                  <div className="btn-row">
+                    {compareMode ? (
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${picked ? "btn-pri" : "btn-outline"}`}
+                        onClick={() => toggleComparePick(item)}
+                      >
+                        <CompareIcon />
+                        {picked ? (en ? "Selected" : "Đã chọn") : (en ? "Select to Compare" : "Chọn so sánh")}
+                      </button>
+                    ) : (
+                      <>
+                        <button type="button" className="btn btn-sm btn-pri" onClick={() => onOpenAssessment(item)}>
+                          {en ? "Open Report" : "Xem lại"}
+                        </button>
+                        <button type="button" className="btn btn-sm btn-outline" onClick={() => onCopySummary(item)}>
+                          {copiedId === item.id ? <CheckIcon /> : <CopyIcon />}
+                          {copiedId === item.id ? t.copied : t.copyShort}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-neu"
+                          onClick={() => {
+                            downloadStoryPng(item.result, APPS[item.app_key]?.name || "MIRRA", dark, "story");
+                            onShowToast?.(en ? "Saved 9:16 Story PNG." : "Đã tải ảnh Story 9:16.");
+                          }}
+                        >
+                          <DownloadIcon />
+                          9:16
+                        </button>
+                        <button type="button" className="btn btn-sm btn-danger" onClick={() => onDeleteHistory(item)}>
+                          {t.delete}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </section>
 
-      {/* Account, Recovery Key & Restore + Settings */}
+      {/* ACCOUNT, RECOVERY KEY & SETTINGS */}
       <div className="grid g2">
         <div className="card">
           <div className="row">
-            <div className="app-tab-ic">
+            <div className="ic-box">
               <KeyIcon />
             </div>
             <div className="stack-xs">
               <h2 className="t-h2">{t.syncTitle}</h2>
               <p className="t-xs">
                 {en
-                  ? "Save your secret Recovery Key to transfer MIRRA Pro & unlocked reports safely to any device."
-                  : "Lưu lại Mã Khôi Phục riêng tư để chuyển gói MIRRA Pro & các báo cáo đã mở sang điện thoại mới an toàn."}
+                  ? "Save your secret Recovery Key to transfer MIRRA Pro, unlocked reports, and saved history to another device."
+                  : "Lưu Mã Khôi Phục riêng tư để chuyển gói MIRRA Pro, báo cáo đã mở và toàn bộ lịch sử sang điện thoại mới."}
               </p>
             </div>
           </div>
@@ -282,7 +451,7 @@ export function ProfileView({
           <form className="card-soft stack-sm" onSubmit={handleRestore}>
             <div className="row">
               <ShieldIcon />
-              <strong className="t-sm" style={{ color: "var(--i-label)" }}>{t.restoreTitle}</strong>
+              <strong className="t-sm ink-strong">{t.restoreTitle}</strong>
             </div>
             <div className="row">
               <input
@@ -306,32 +475,33 @@ export function ProfileView({
         </div>
 
         <div className="stack-md align-start">
-          {/* Preferences & Engine Status */}
           <div className="ios-list">
             <div className="ios-row">
               <div className="stack-xs">
-                <strong className="t-sm" style={{ color: "var(--i-label)" }}>{t.darkMode}</strong>
-                <span className="t-xs">#0F1422 Deep Navy</span>
+                <strong className="t-sm ink-strong">{t.darkMode}</strong>
+                <span className="t-xs">{dark ? "Obsidian #08090a" : "Porcelain #fbfbfc"}</span>
               </div>
-              <button
-                type="button"
-                className="tg"
-                role="switch"
-                aria-checked={dark}
-                aria-label={t.darkMode}
-                onClick={onToggleDark}
+              <GlassSwitch checked={dark} onChange={onToggleDark} ariaLabel={t.darkMode} />
+            </div>
+            <div className="ios-row">
+              <strong className="t-sm ink-strong">{t.language}</strong>
+              <GlassTabs
+                value={lang}
+                onChange={onChangeLang}
+                size="sm"
+                ariaLabel={t.language}
+                options={[
+                  { value: "vi", label: "VI" },
+                  { value: "en", label: "EN" }
+                ]}
               />
             </div>
             <div className="ios-row">
-              <strong className="t-sm" style={{ color: "var(--i-label)" }}>{t.language}</strong>
-              <div className="seg" role="tablist">
-                <button type="button" className="seg-btn" role="tab" aria-selected={lang === "vi"} onClick={() => onChangeLang("vi")}>
-                  VI
-                </button>
-                <button type="button" className="seg-btn" role="tab" aria-selected={lang === "en"} onClick={() => onChangeLang("en")}>
-                  EN
-                </button>
-              </div>
+              <span className="t-sm">{en ? "System Mode" : "Chế độ vận hành"}</span>
+              <span className={`badge ${transport === "server" ? "badge-green" : "badge-blue"}`}>
+                <span className="dot" />
+                {transport === "server" ? `Server API v${capabilities.version || "3.0.0"}` : "Dual-Mode Edge (Offline Ready)"}
+              </span>
             </div>
             <div className="ios-row">
               <span className="t-sm">AI Engine</span>
@@ -347,9 +517,38 @@ export function ProfileView({
                 {capabilities.stripe_live || capabilities.payos_live ? "Live Gateway" : "Sandbox Ready"}
               </span>
             </div>
+            {onResetDevice && (
+              <div className="ios-row">
+                <div className="stack-xs">
+                  <strong className="t-sm ink-strong">{en ? "New Device Session" : "Phiên làm việc mới"}</strong>
+                  <span className="t-xs">{en ? "Save your Recovery Key before resetting" : "Nhớ lưu Mã khôi phục nếu đã mua Pro"}</span>
+                </div>
+                {!confirmReset ? (
+                  <button type="button" className="btn btn-sm btn-outline" onClick={() => setConfirmReset(true)}>
+                    {en ? "Reset" : "Đặt lại"}
+                  </button>
+                ) : (
+                  <div className="btn-row">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger"
+                      onClick={() => {
+                        setConfirmReset(false);
+                        onResetDevice();
+                      }}
+                    >
+                      {en ? "Confirm" : "Xác nhận"}
+                    </button>
+                    <button type="button" className="btn btn-sm btn-neu" onClick={() => setConfirmReset(false)}>
+                      {en ? "Cancel" : "Huỷ"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Orders & Receipts */}
+          {/* Orders & Human-Readable Receipts */}
           <div className="card">
             <div className="row-between">
               <h2 className="t-h3">{t.receiptsTitle}</h2>
@@ -357,25 +556,23 @@ export function ProfileView({
             </div>
             {orders.length === 0 ? (
               <p className="t-xs">
-                {en ? "No orders yet. Unlocked reports & Pro passes appear here." : "Chưa có giao dịch nào. Các gói mở khoá sẽ được lưu biên lai tại đây."}
+                {en ? "No orders yet. Unlocked reports and Pro passes appear here." : "Chưa có giao dịch nào. Các gói mở khoá sẽ lưu biên lai tại đây."}
               </p>
             ) : (
               <div className="stack-xs">
                 {orders.slice(0, 6).map((ord) => (
                   <div key={ord.id} className="card-soft">
                     <div className="row-between">
-                      <strong className="t-sm truncate" style={{ color: "var(--i-label)" }}>
-                        {pricing[ord.product_key]?.[en ? "label_en" : "label_vi"] || ord.product_key}
-                      </strong>
+                      <strong className="t-sm truncate ink-strong">{orderTitle(ord)}</strong>
                       <span className={`badge ${ord.status === "paid" ? "badge-green" : "badge-orange"}`}>
                         {ord.status === "paid" ? (en ? "Paid" : "Đã thanh toán") : (en ? "Pending" : "Chờ xử lý")}
                       </span>
                     </div>
                     <div className="row-between">
                       <span className="t-xs mono">
-                        {ord.gateway.toUpperCase()} · {ord.mode || "sandbox"} · {String(ord.created_at || "").slice(0, 16)}
+                        {ord.gateway.toUpperCase()} ({ord.mode || "sandbox"}) — {String(ord.created_at || "").slice(0, 16)}
                       </span>
-                      <strong className="num t-sm">
+                      <strong className="num t-sm ink-strong">
                         {ord.currency === "VND" ? fmtVnd(ord.amount_int) : fmtUsd(ord.amount_int)}
                       </strong>
                     </div>

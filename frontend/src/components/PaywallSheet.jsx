@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../lib/api";
-import { AlertIcon, CheckIcon, CloseIcon, LockIcon } from "./Icons";
+import { GlassActionButton, GlassButton, GlassTabs } from "@/components/liquid-glass";
+import { AlertIcon, CloseIcon, LockIcon } from "./Icons";
 import { SandboxQrSvg } from "./Visuals";
+import { LiquidPillBackdrop } from "./LiquidBackdrop";
 
-function fmtVnd(val) {
+export function fmtVnd(val) {
   return `${Number(val || 0).toLocaleString("vi-VN")} ₫`;
 }
-function fmtUsd(cents) {
+export function fmtUsd(cents) {
   return `$${(Number(cents || 0) / 100).toFixed(2)}`;
 }
 
@@ -26,8 +28,6 @@ export function PaywallSheet({
   const [tier, setTier] = useState(isProDefault ? "pro" : "single");
   const [gateway, setGateway] = useState(en ? "stripe" : "payos");
   const [order, setOrder] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
@@ -36,8 +36,6 @@ export function PaywallSheet({
       setGateway(lang === "en" ? "stripe" : "payos");
       setOrder(null);
       setErrorMsg("");
-      setLoading(false);
-      setConfirming(false);
     }
   }, [open, productKey, scopeKey, lang]);
 
@@ -62,76 +60,69 @@ export function PaywallSheet({
 
   async function handleStartCheckout() {
     setErrorMsg("");
-    setLoading(true);
-    try {
-      const res = await api.createCheckout({
-        product_key: chosenProductKey,
-        scope_key: chosenScopeKey,
-        gateway,
-        lang
-      });
-      const ord = res.order;
-      if (ord.mode === "live" && ord.checkout_url) {
-        window.location.href = ord.checkout_url;
-        return;
-      }
-      setOrder(ord);
-    } catch (err) {
-      setErrorMsg(err.message || (en ? "Checkout failed. Please retry." : "Không tạo được đơn thanh toán. Vui lòng thử lại."));
-    } finally {
-      setLoading(false);
+    const res = await api.createCheckout({
+      product_key: chosenProductKey,
+      scope_key: chosenScopeKey,
+      gateway,
+      lang
+    });
+    const ord = res.order;
+    if (ord.mode === "live" && ord.checkout_url) {
+      window.location.href = ord.checkout_url;
+      return;
     }
+    setOrder(ord);
   }
 
   async function handleConfirmSandbox() {
     if (!order) return;
     setErrorMsg("");
-    setConfirming(true);
-    try {
-      const res = await api.confirmSandboxOrder(order.order_id);
-      onUnlocked(res, chosenScopeKey);
-      onClose();
-    } catch (err) {
-      setErrorMsg(err.message || (en ? "Could not verify payment." : "Không xác nhận được thanh toán."));
-    } finally {
-      setConfirming(false);
-    }
+    const res = await api.confirmSandboxOrder(order.order_id);
+    await new Promise((r) => setTimeout(r, 420));
+    onUnlocked(res, chosenScopeKey);
+    onClose();
   }
 
   function simulatePaymentError() {
     setErrorMsg(
       en
-        ? "Card declined by bank (test simulation). No charge was made — tap Confirm again or switch to VietQR."
-        : "Ngân hàng từ chối giao dịch (mô phỏng lỗi). Chưa trừ tiền — bấm thử lại hoặc đổi cổng thanh toán."
+        ? "Card declined (test simulation). No charge was made — tap Confirm again or switch gateway."
+        : "Ngân hàng từ chối giao dịch (mô phỏng lỗi). Chưa trừ tiền — bấm xác nhận lại hoặc đổi cổng."
     );
   }
 
   const sheetNode = (
-    <div className="sheet-bg" role="dialog" aria-modal="true" aria-label="Checkout" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div
+      className="sheet-bg"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Checkout"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="sheet">
         <div className="sheet-grab" />
         <div className="sheet-hd">
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div className="lock-hook-ic" style={{ background: "var(--accent)", color: "#fff" }}>
+          <div className="flex items-center gap-3">
+            <div className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#0088FF] text-white [&_svg]:size-5">
               <LockIcon />
             </div>
             <div>
-              <h3 style={{ fontSize: 18, lineHeight: "22px", fontWeight: 700 }}>
-                {en ? "Unlock Full Access" : "Mở khoá nội dung đầy đủ"}
+              <h3 className="text-[18px] leading-tight font-bold tracking-tight">
+                {en ? "Break the Seal" : "Phá niêm phong hồ sơ"}
               </h3>
-              <p style={{ fontSize: 12, color: "var(--i-label2)" }}>
-                {en ? "One-time purchase · No recurring subscription" : "Trả 1 lần duy nhất · Không tự gia hạn ẩn"}
+              <p className="text-xs text-[var(--i-label2)]">
+                {en ? "One-time unlock · Zero recurring subscription" : "Trả 1 lần duy nhất · Không tự gia hạn ẩn"}
               </p>
             </div>
           </div>
-          <button type="button" className="cbtn" onClick={onClose} aria-label={en ? "Close" : "Đóng"}>
-            <CloseIcon />
-          </button>
+          <GlassButton size="md" className="w-10 !px-0" aria-label={en ? "Close" : "Đóng"} onClick={onClose} icon={<CloseIcon />} />
         </div>
 
         {!order ? (
           <>
-            {!isProDefault && (
+            {!isProDefault ? (
               <div className="price-grid">
                 <button
                   type="button"
@@ -140,11 +131,11 @@ export function PaywallSheet({
                   aria-checked={tier === "single"}
                   onClick={() => setTier("single")}
                 >
-                  <span style={{ fontSize: 12, fontWeight: 600, color: "var(--i-label2)" }}>
+                  <span className="text-xs font-semibold text-[var(--i-label2)]">
                     {en ? "Single Unlock" : "Mở lẻ mục này"}
                   </span>
-                  <strong className="num" style={{ fontSize: 21 }}>{priceOf(singleSpec)}</strong>
-                  <span style={{ fontSize: 12, color: "var(--i-label2)", lineHeight: "16px" }}>
+                  <strong className="num text-[22px] font-bold">{priceOf(singleSpec)}</strong>
+                  <span className="text-xs leading-snug text-[var(--i-label2)]">
                     {en ? singleSpec.label_en : singleSpec.label_vi}
                   </span>
                 </button>
@@ -156,65 +147,51 @@ export function PaywallSheet({
                   aria-checked={tier === "pro"}
                   onClick={() => setTier("pro")}
                 >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)" }}>MIRRA PRO</span>
-                    <span className="badge badge-green" style={{ fontSize: 11, padding: "1px 7px" }}>
-                      {en ? "Best Value" : "Tiết kiệm"}
-                    </span>
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-bold text-[#0088FF]">MIRRA PRO</span>
+                    <span className="badge badge-green !text-[11px]">{en ? "Best Value" : "Tiết kiệm"}</span>
                   </div>
-                  <strong className="num" style={{ fontSize: 21 }}>{priceOf(proSpec)}</strong>
-                  <span style={{ fontSize: 12, color: "var(--i-label2)", lineHeight: "16px" }}>
-                    {en ? "Unlimited runs + all 4 apps + all deep Q&A" : "Không giới hạn lượt + mở trọn 4 app & hỏi đáp"}
+                  <strong className="num text-[22px] font-bold">{priceOf(proSpec)}</strong>
+                  <span className="text-xs leading-snug text-[var(--i-label2)]">
+                    {en ? "Unlimited runs + all 4 apps + all Q&A" : "Không giới hạn lượt + mở trọn 4 app"}
                   </span>
                 </button>
               </div>
-            )}
-
-            {isProDefault && (
-              <div className="card-soft" style={{ borderColor: "var(--accent)", background: "color-mix(in srgb, var(--accent) 6%, var(--i-card))" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                  <strong>{en ? proSpec.label_en : proSpec.label_vi}</strong>
-                  <strong className="num" style={{ fontSize: 22, color: "var(--accent)" }}>{priceOf(proSpec)}</strong>
+            ) : (
+              <div className="plain-sub border-[#0088FF]/40">
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="text-[15px]">{en ? proSpec.label_en : proSpec.label_vi}</strong>
+                  <strong className="num text-[22px] font-bold text-[#0088FF]">{priceOf(proSpec)}</strong>
                 </div>
-                <ul style={{ paddingLeft: 18, fontSize: 13, color: "var(--i-label2)", display: "grid", gap: 4 }}>
-                  <li>{en ? "Unlimited runs across Polarity, MindMirror, FirstGlance & MindAge" : "Đo không giới hạn cả 4 trải nghiệm trên MIRRA"}</li>
-                  <li>{en ? "Unlocks 100% hidden shadow reports, Do/Don't & all follow-up answers" : "Mở sẵn 100% báo cáo 50% ẩn, bảng Nên/Tránh & mọi câu hỏi mở rộng"}</li>
-                  <li>{en ? "Includes 2-Person Match conflict radar forever" : "Bao gồm luôn tính năng mở điểm va chạm Hợp Đôi trọn đời"}</li>
+                <ul className="grid gap-1 pl-4 text-xs text-[var(--i-label2)] list-disc">
+                  <li>{en ? "Unlimited runs across all 4 MIRRA experiences" : "Đo không giới hạn cả 4 trải nghiệm trên MIRRA"}</li>
+                  <li>{en ? "100% hidden blindspots, Do/Don't & all follow-up answers" : "Mở sẵn 100% báo cáo 50% ẩn, bảng Nên/Tránh & hỏi đáp"}</li>
+                  <li>{en ? "Includes 2-Person Match conflict radar forever" : "Bao gồm mở điểm va chạm Hợp Đôi trọn đời"}</li>
                 </ul>
               </div>
             )}
 
-            <div style={{ display: "grid", gap: 8 }}>
-              <span style={{ fontSize: 12, fontWeight: 600, color: "var(--i-label2)" }}>
-                {en ? "Payment Method" : "Chọn phương thức thanh toán"}
+            <div className="grid gap-2">
+              <span className="text-xs font-semibold text-[var(--i-label2)]">
+                {en ? "Payment Gateway" : "Phương thức thanh toán"}
               </span>
-              <div className="seg" role="tablist" style={{ width: "100%" }}>
-                <button
-                  type="button"
-                  className="seg-btn"
-                  role="tab"
-                  aria-selected={gateway === "payos"}
-                  onClick={() => setGateway("payos")}
-                >
-                  VietQR · PayOS (VNĐ)
-                </button>
-                <button
-                  type="button"
-                  className="seg-btn"
-                  role="tab"
-                  aria-selected={gateway === "stripe"}
-                  onClick={() => setGateway("stripe")}
-                >
-                  Card / Apple Pay (USD)
-                </button>
-              </div>
-              <div style={{ fontSize: 12, color: "var(--i-label2)", display: "flex", justifyContent: "space-between" }}>
+              <GlassTabs
+                aria-label="Payment method"
+                size="md"
+                value={gateway}
+                onValueChange={setGateway}
+                options={[
+                  { value: "payos", label: "VietQR · VNĐ" },
+                  { value: "stripe", label: "Card / Apple Pay" }
+                ]}
+              />
+              <div className="flex items-center justify-between text-xs text-[var(--i-label2)] pt-1">
                 <span>
                   {gateway === "payos"
-                    ? (capabilities.payos_live ? (en ? "PayOS Live Gateway" : "Cổng PayOS Live đã kết nối") : (en ? "PayOS Sandbox Mode (No key set)" : "Chế độ PayOS Sandbox (Chưa gắn key thật)"))
-                    : (capabilities.stripe_live ? (en ? "Stripe Live Checkout" : "Cổng Stripe Live đã kết nối") : (en ? "Stripe Sandbox Mode (No key set)" : "Chế độ Stripe Sandbox (Chưa gắn key thật)"))}
+                    ? (capabilities.payos_live ? "PayOS Live" : (en ? "PayOS Sandbox Mode" : "Chế độ PayOS Sandbox"))
+                    : (capabilities.stripe_live ? "Stripe Live" : (en ? "Stripe Sandbox Mode" : "Chế độ Stripe Sandbox"))}
                 </span>
-                <strong className="num">{priceOf(activeSpec)}</strong>
+                <strong className="num text-[var(--i-label)]">{priceOf(activeSpec)}</strong>
               </div>
             </div>
 
@@ -225,45 +202,46 @@ export function PaywallSheet({
               </div>
             )}
 
-            <button
-              type="button"
-              className="btn btn-lg btn-pri btn-full"
-              onClick={handleStartCheckout}
-              disabled={loading}
-            >
-              {loading
-                ? (en ? "Creating secure order..." : "Đang tạo đơn thanh toán...")
-                : (en ? `Continue · ${priceOf(activeSpec)}` : `Tiếp tục thanh toán · ${priceOf(activeSpec)}`)}
-            </button>
+            <div className="flex justify-center pt-1">
+              <GlassActionButton
+                size="lg"
+                material="tinted"
+                className="w-full justify-center bg-[#0088FF] text-white"
+                pendingLabel={en ? "Creating order..." : "Đang tạo đơn..."}
+                successLabel={en ? "Order ready" : "Đã tạo đơn"}
+                resetAfter={1200}
+                onAction={handleStartCheckout}
+                onActionError={(e) => setErrorMsg(e?.message || "Checkout failed")}
+              >
+                {en ? `Continue · ${priceOf(activeSpec)}` : `Tiếp tục thanh toán · ${priceOf(activeSpec)}`}
+              </GlassActionButton>
+            </div>
           </>
         ) : (
-          <div style={{ display: "grid", gap: 14 }}>
-            <div className="card-soft" style={{ textAlign: "center", gap: 10 }}>
-              <span className="badge badge-blue" style={{ margin: "0 auto" }}>
-                <span className="dot" />
-                {order.gateway === "payos" ? "VietQR · Sandbox" : "Stripe Card · Sandbox"}
-              </span>
-              <strong style={{ fontSize: 16 }}>{order.label}</strong>
-              <strong className="num" style={{ fontSize: 28, color: "var(--accent)" }}>
-                {order.currency === "VND" ? fmtVnd(order.amount_int) : fmtUsd(order.amount_int)}
-              </strong>
-
-              {order.gateway === "payos" ? (
-                <>
-                  <SandboxQrSvg payload={order.qr_payload || order.order_id} />
-                  <p style={{ fontSize: 12, color: "var(--i-label2)" }}>
-                    {en
-                      ? "Scan VietQR in live mode, or tap Confirm below to complete this sandbox order instantly."
-                      : "Ở chế độ thật khách quét mã VietQR bằng app ngân hàng. Trong Sandbox, bấm nút bên dưới để hoàn tất đơn ngay."}
-                  </p>
-                </>
-              ) : (
-                <p style={{ fontSize: 13, color: "var(--i-label2)" }}>
-                  {en
-                    ? `Order ${order.order_id} ready. Confirm below to simulate Stripe webhook fulfillment and unlock server-side content.`
-                    : `Đơn ${order.order_id} đã tạo. Bấm xác nhận bên dưới để mô phỏng Stripe webhook mở khoá trực tiếp từ server.`}
-                </p>
-              )}
+          <div className="grid gap-4">
+            <div className="lg-well">
+              <div className="lg-well-stage !min-h-[220px] !p-4">
+                <LiquidPillBackdrop variant="polarity" compact />
+                <div className="relative z-10 w-full max-w-[300px] rounded-[24px] bg-white/90 dark:bg-[#141c2f]/90 backdrop-blur-md p-4 text-center shadow-lg border border-black/10 dark:border-white/15 grid gap-2 justify-items-center">
+                  <span className="badge badge-blue">
+                    <span className="dot" />
+                    {order.gateway === "payos" ? "VietQR · Sandbox" : "Stripe · Sandbox"}
+                  </span>
+                  <strong className="text-sm">{order.label}</strong>
+                  <strong className="num text-[26px] font-bold text-[#0088FF]">
+                    {order.currency === "VND" ? fmtVnd(order.amount_int) : fmtUsd(order.amount_int)}
+                  </strong>
+                  {order.gateway === "payos" ? (
+                    <SandboxQrSvg payload={order.qr_payload || order.order_id} />
+                  ) : (
+                    <p className="text-xs text-[var(--i-label2)]">
+                      {en
+                        ? `Order ${order.order_id} ready. Confirm below to unlock server-side content.`
+                        : `Đơn ${order.order_id} đã sẵn sàng. Bấm xác nhận bên dưới để mở khóa ngay.`}
+                    </p>
+                  )}
+                </div>
+              </div>
             </div>
 
             {errorMsg && (
@@ -273,25 +251,25 @@ export function PaywallSheet({
               </div>
             )}
 
-            <button
-              type="button"
-              className="btn btn-lg btn-pri btn-full"
-              onClick={handleConfirmSandbox}
-              disabled={confirming}
+            <GlassActionButton
+              size="lg"
+              material="tinted"
+              className="w-full justify-center bg-[#0088FF] text-white"
+              pendingLabel={en ? "Unlocking..." : "Đang mở khoá..."}
+              successLabel={en ? "Unlocked!" : "Đã mở khoá!"}
+              onAction={handleConfirmSandbox}
+              onActionError={(e) => setErrorMsg(e?.message || "Payment error")}
             >
-              <CheckIcon />
-              {confirming
-                ? (en ? "Verifying entitlement..." : "Đang mở khoá từ server...")
-                : (en ? "Confirm Payment & Unlock Now" : "Xác nhận thanh toán & Mở khoá ngay")}
-            </button>
+              {en ? "Confirm Payment & Unlock Now" : "Xác nhận thanh toán & Mở khoá ngay"}
+            </GlassActionButton>
 
-            <div className="btn-row" style={{ justifyContent: "space-between" }}>
-              <button type="button" className="btn btn-sm btn-neu" onClick={() => { setOrder(null); setErrorMsg(""); }}>
-                {en ? "Change Method" : "Đổi cổng thanh toán"}
-              </button>
-              <button type="button" className="btn btn-sm btn-danger" onClick={simulatePaymentError}>
-                {en ? "Test Failed Payment" : "Thử lỗi giao dịch"}
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <GlassButton size="sm" onClick={() => { setOrder(null); setErrorMsg(""); }}>
+                {en ? "Change Method" : "Đổi cổng"}
+              </GlassButton>
+              <GlassButton size="sm" material="tinted" className="bg-[#FF383C]/12 text-[#FF383C]" onClick={simulatePaymentError}>
+                {en ? "Test Error" : "Thử lỗi giao dịch"}
+              </GlassButton>
             </div>
           </div>
         )}

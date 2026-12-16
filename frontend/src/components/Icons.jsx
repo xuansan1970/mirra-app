@@ -1,6 +1,9 @@
 import React from "react";
 
 const P = {
+  className: "ic",
+  width: "18",
+  height: "18",
   viewBox: "0 0 24 24",
   fill: "none",
   stroke: "currentColor",
@@ -11,45 +14,44 @@ const P = {
 
 export const BrandIcon = () => (
   <svg {...P}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.6-2.5 2-2.5 4" />
-    <circle cx="12" cy="17" r="0.8" fill="currentColor" />
+    <rect x="4" y="4" width="16" height="16" rx="4.5" />
+    <path d="M9 15V9l3 3.5L15 9v6" />
   </svg>
 );
 export const PolarityIcon = () => (
   <svg {...P}>
     <circle cx="12" cy="12" r="9" />
-    <path d="M12 3a9 9 0 0 0 0 18z" />
+    <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" fillOpacity="0.14" />
   </svg>
 );
 export const MirrorIcon = () => (
   <svg {...P}>
-    <path d="M12 3l2.6 5.4L20 9.2l-4 4 .9 5.8L12 16.2 7.1 19l.9-5.8-4-4 5.4-.8z" />
+    <path d="M12 3l2.4 5.4L20 9.4l-4.1 3.9 1 5.7L12 16.2 7.1 19l1-5.7L4 9.4l5.6-1z" />
   </svg>
 );
 export const GlanceIcon = () => (
   <svg {...P}>
     <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" />
-    <circle cx="12" cy="11" r="3" />
+    <circle cx="12" cy="11.5" r="3" />
   </svg>
 );
 export const AgeIcon = () => (
   <svg {...P}>
     <circle cx="12" cy="12" r="9" />
-    <path d="M12 7v5l3 2" />
+    <path d="M12 7v5l3.2 2" />
   </svg>
 );
 export const ExploreIcon = () => (
   <svg {...P}>
-    <rect x="3" y="3" width="7" height="7" rx="2" />
-    <rect x="14" y="3" width="7" height="7" rx="2" />
-    <rect x="3" y="14" width="7" height="7" rx="2" />
-    <rect x="14" y="14" width="7" height="7" rx="2" />
+    <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
+    <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" />
+    <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" />
+    <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" />
   </svg>
 );
 export const DnaIcon = () => (
   <svg {...P}>
-    <polygon points="12 2 21 12 12 22 3 12 12 2" />
+    <polygon points="12 2.5 21 12 12 21.5 3 12 12 2.5" />
     <circle cx="12" cy="12" r="2.5" />
   </svg>
 );
@@ -177,6 +179,35 @@ export const ImageIcon = () => (
     <rect x="3" y="4" width="18" height="16" rx="2.5" />
     <circle cx="8.5" cy="9.5" r="1.5" />
     <path d="M21 15l-4.5-4.5L9 18" />
+  </svg>
+);
+export const CompareIcon = () => (
+  <svg {...P}>
+    <path d="M8 7h12M16 3l4 4-4 4" />
+    <path d="M16 17H4M8 13l-4 4 4 4" />
+  </svg>
+);
+export const NoteIcon = () => (
+  <svg {...P}>
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+  </svg>
+);
+export const SendIcon = () => (
+  <svg {...P}>
+    <path d="M22 2L11 13" />
+    <path d="M22 2l-7 20-4-9-9-4 20-7z" />
+  </svg>
+);
+export const ChevronRightIcon = () => (
+  <svg {...P}>
+    <path d="M9 6l6 6-6 6" />
+  </svg>
+);
+export const ClockIcon = () => (
+  <svg {...P}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 1.5" />
   </svg>
 );
 

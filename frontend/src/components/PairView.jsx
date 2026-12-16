@@ -1,7 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { UI } from "../data/appsData";
+import {
+  GlassActionButton,
+  GlassButton,
+  GlassCard,
+  GlassCounter
+} from "@/components/liquid-glass";
+import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { AlertIcon, CheckIcon, CopyIcon, LockIcon, MatchIcon, ShareIcon } from "./Icons";
+import { LiquidPillBackdrop } from "./LiquidBackdrop";
 
 export function PairView({
   lang = "vi",
@@ -64,31 +72,25 @@ export function PairView({
 
   async function handleCreateInvite() {
     if (!selectedId) {
-      setErr(en ? "Complete at least 1 assessment in Explore first." : "Bạn cần hoàn thành ít nhất 1 bài đo ở tab Khám phá trước.");
-      return;
+      const msg = en ? "Complete at least 1 assessment in Explore first." : "Hoàn thành ít nhất 1 bài đo ở tab Khám phá trước.";
+      setErr(msg);
+      throw new Error(msg);
     }
     setErr("");
-    setBusy(true);
-    try {
-      const res = await api.createPair({
-        assessment_id: selectedId,
-        host_name: hostName.trim() || (en ? "You" : "Bạn")
-      });
-      setCreatedCode(res.code);
-      setCreatedToken(res.share_token || "");
-      setJoinCode(res.code);
-      setActivePairCode(res.code);
-    } catch (e) {
-      setErr(e.message || "Error");
-    } finally {
-      setBusy(false);
-    }
+    const res = await api.createPair({
+      assessment_id: selectedId,
+      host_name: hostName.trim() || (en ? "You" : "Bạn")
+    });
+    setCreatedCode(res.code);
+    setCreatedToken(res.share_token || "");
+    setJoinCode(res.code);
+    setActivePairCode(res.code);
   }
 
   async function handleJoin(useSample = false) {
     const clean = joinCode.trim().toUpperCase();
     if (!clean) {
-      setErr(en ? "Enter a 6-character code (e.g. MR4A2F)." : "Hãy nhập mã mời 6 ký tự (ví dụ MR4A2F).");
+      setErr(en ? "Enter a 6-character code (e.g. MR4A2F)." : "Nhập mã mời 6 ký tự (ví dụ MR4A2F).");
       return;
     }
     setErr("");
@@ -116,15 +118,15 @@ export function PairView({
     : "";
 
   return (
-    <div className="grid" style={{ gap: 20 }}>
-      <div className="card">
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <div className="app-tab-ic" style={{ background: "var(--accent)", color: "#fff" }}>
+    <div className="grid gap-6">
+      <div className="plain-panel">
+        <div className="flex items-center gap-3">
+          <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#0088FF] text-white [&_svg]:size-5">
             <MatchIcon />
           </div>
           <div>
-            <h1 style={{ fontSize: 22, lineHeight: "28px", fontWeight: 700 }}>{t.matchTitle}</h1>
-            <p style={{ fontSize: 14, color: "var(--i-label2)", marginTop: 2 }}>{t.matchSub}</p>
+            <h1 className="text-[22px] leading-tight font-bold tracking-tight">{t.matchTitle}</h1>
+            <p className="text-sm text-[var(--i-label2)] mt-0.5">{t.matchSub}</p>
           </div>
         </div>
 
@@ -135,25 +137,21 @@ export function PairView({
           </div>
         )}
 
-        <div className="grid g2">
-          {/* Card 1: Create Invite */}
-          <div className="card-soft" style={{ gap: 12 }}>
-            <strong style={{ fontSize: 16 }}>{en ? "1. Create Your Invite Code" : "1. Tạo mã mời từ hồ sơ của bạn"}</strong>
+        <div className="grid gap-4 md:grid-cols-2">
+          {/* 1. Create Code */}
+          <div className="plain-sub gap-3">
+            <strong className="text-[15px]">{en ? "1. Create Your Invite Code" : "1. Tạo mã mời từ hồ sơ của bạn"}</strong>
             {history.length === 0 ? (
-              <p style={{ fontSize: 13, color: "var(--i-label2)" }}>
-                {en ? "Run any assessment in Explore first so MIRRA has your profile to compare." : "Hoàn thành 1 bài đo ở tab Khám phá để hệ thống có dữ liệu hồ sơ của bạn."}
+              <p className="text-xs text-[var(--i-label2)]">
+                {en ? "Run any assessment in Explore first so MIRRA has your profile." : "Hoàn thành 1 bài đo ở tab Khám phá để hệ thống có dữ liệu hồ sơ."}
               </p>
             ) : (
               <>
-                <div style={{ display: "grid", gap: 6 }}>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: "var(--i-label2)" }}>
+                <div className="grid gap-1.5">
+                  <label className="text-xs font-semibold text-[var(--i-label2)]">
                     {en ? "Select saved profile" : "Chọn hồ sơ của bạn"}
                   </label>
-                  <select
-                    className="input"
-                    value={selectedId}
-                    onChange={(e) => setSelectedId(e.target.value)}
-                  >
+                  <select className="select-field" value={selectedId} onChange={(e) => setSelectedId(e.target.value)}>
                     {history.map((h) => (
                       <option key={h.id} value={h.id}>
                         {h.app_key.toUpperCase()} · {h.result.hero_num} — {h.result.title}
@@ -162,148 +160,164 @@ export function PairView({
                   </select>
                 </div>
 
-                <input
-                  className="input"
+                <GlassInput
+                  size="md"
                   value={hostName}
-                  onChange={(e) => setHostName(e.target.value)}
+                  onValueChange={setHostName}
                   placeholder={en ? "Your nickname (e.g. Alex)" : "Tên gọi của bạn (ví dụ: San)"}
+                  clearLabel={en ? "Clear name" : "Xoá tên"}
                 />
 
-                <button type="button" className="btn btn-md btn-pri btn-full" onClick={handleCreateInvite} disabled={busy}>
-                  <ShareIcon />
+                <GlassActionButton
+                  size="md"
+                  material="tinted"
+                  className="bg-[#0088FF] text-white"
+                  pendingLabel={en ? "Generating..." : "Đang tạo mã..."}
+                  successLabel={en ? "Code created" : "Đã tạo mã"}
+                  resetAfter={1800}
+                  onAction={handleCreateInvite}
+                >
                   {t.createCode}
-                </button>
+                </GlassActionButton>
               </>
             )}
 
             {createdCode && (
-              <div style={{ display: "grid", gap: 10, marginTop: 4 }}>
-                <div className="code-display num">{createdCode}</div>
-                <div className="btn-row">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-sec"
+              <div className="grid gap-2.5 pt-1">
+                <div className="code-display">{createdCode}</div>
+                <div className="flex flex-wrap gap-2">
+                  <GlassButton
+                    size="sm"
+                    icon={copiedKey === "code" ? <CheckIcon /> : <CopyIcon />}
                     onClick={() => copyWithFeedback(createdCode, "code")}
                   >
-                    {copiedKey === "code" ? <CheckIcon /> : <CopyIcon />}
                     {copiedKey === "code" ? t.copied : (en ? "Copy Code" : "Chép mã")}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-neu"
+                  </GlassButton>
+                  <GlassButton
+                    size="sm"
+                    icon={copiedKey === "link" ? <CheckIcon /> : <ShareIcon />}
                     onClick={() => copyWithFeedback(inviteUrl, "link")}
                   >
-                    {copiedKey === "link" ? <CheckIcon /> : <ShareIcon />}
-                    {copiedKey === "link" ? t.copied : (en ? "Copy Invite Link" : "Chép link gửi bạn")}
-                  </button>
+                    {copiedKey === "link" ? t.copied : (en ? "Copy Link" : "Chép link gửi bạn")}
+                  </GlassButton>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Card 2: Join Invite */}
-          <div className="card-soft" style={{ gap: 12 }}>
-            <strong style={{ fontSize: 16 }}>{t.joinCodeTitle}</strong>
-            <input
-              className="input num"
+          {/* 2. Join Code */}
+          <div className="plain-sub gap-3">
+            <strong className="text-[15px]">{t.joinCodeTitle}</strong>
+            <GlassInput
+              size="md"
               value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+              onValueChange={(v) => setJoinCode(v.toUpperCase())}
               placeholder="MRXXXX"
               maxLength={10}
-              style={{ letterSpacing: "0.08em", fontWeight: 700 }}
+              clearLabel={en ? "Clear code" : "Xoá mã"}
             />
-            <input
-              className="input"
+            <GlassInput
+              size="md"
               value={guestName}
-              onChange={(e) => setGuestName(e.target.value)}
+              onValueChange={setGuestName}
               placeholder={en ? "Second person's name" : "Tên người ghép cùng (ví dụ: Minh)"}
+              clearLabel={en ? "Clear guest" : "Xoá tên"}
             />
-            <div className="btn-row">
-              <button type="button" className="btn btn-md btn-dark" onClick={() => handleJoin(false)} disabled={busy || !joinCode.trim()}>
+            <div className="flex flex-wrap gap-2">
+              <GlassButton
+                size="md"
+                material="tinted"
+                className="bg-[#1D1D1F] text-white dark:bg-white dark:text-[#0F1422]"
+                disabled={busy || !joinCode.trim()}
+                onClick={() => handleJoin(false)}
+              >
                 {t.joinBtn}
-              </button>
-              <button type="button" className="btn btn-md btn-sec" onClick={() => handleJoin(true)} disabled={busy || !joinCode.trim()}>
+              </GlassButton>
+              <GlassButton
+                size="md"
+                disabled={busy || !joinCode.trim()}
+                onClick={() => handleJoin(true)}
+              >
                 {t.trySampleMatch}
-              </button>
+              </GlassButton>
             </div>
-            <p style={{ fontSize: 12, color: "var(--i-label2)" }}>
+            <p className="text-xs text-[var(--i-label2)]">
               {en
-                ? "Tip: Create your code on the left, then click 'Try Instant Match With Sample Profile' to preview a real compatibility report right away."
-                : "Mẹo: Tạo mã ở khung bên trái rồi bấm 'Thử ghép nhanh với hồ sơ mẫu' để xem ngay kết quả đo Hợp đôi."}
+                ? "Tip: Generate your code on the left, then tap 'Instant Match' to preview compatibility."
+                : "Mẹo: Tạo mã ở khung bên trái rồi bấm 'Ghép nhanh với mẫu đối chiếu' để xem ngay kết quả."}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Match Result */}
+      {/* MATCH RESULT WITH REFRACTING LIQUID GLASS HERO */}
       {matchResult && (
-        <div className="stage">
-          <div className="stage-head">
-            <span className="badge badge-green">
-              <span className="dot" />
-              {en ? `Match Report · Code ${activePairCode}` : `Kết quả Hợp Đôi · Mã ${activePairCode}`}
-            </span>
-            <strong className="num" style={{ color: "var(--accent)", fontSize: 15 }}>
-              {matchResult.host_name} × {matchResult.guest_name}
-            </strong>
+        <div className="plain-panel">
+          <div className="lg-well">
+            <div className="lg-well-stage-tall">
+              <LiquidPillBackdrop variant="polarity" />
+              <GlassCard live blur={3} className="relative z-10 w-full max-w-[540px] p-6 grid gap-3 text-center justify-items-center">
+                <span className="badge badge-green">
+                  <span className="dot" />
+                  {en ? `Match Report · ${activePairCode}` : `Kết quả Hợp Đôi · ${activePairCode}`}
+                </span>
+                <div className="text-[54px] leading-none font-bold tracking-tight">
+                  <GlassCounter value={Number(matchResult.score || 85)} />
+                  <span>%</span>
+                </div>
+                <strong className="text-lg">
+                  {matchResult.host_name} × {matchResult.guest_name}
+                </strong>
+                <p className="text-sm opacity-80 max-w-md">{matchResult.strength}</p>
+              </GlassCard>
+            </div>
           </div>
-          <div className="stage-body">
-            <div className="hero-split">
-              <div style={{ display: "grid", gap: 12 }}>
-                <div style={{ fontSize: 54, lineHeight: "58px", fontWeight: 700, color: "var(--accent)" }} className="num">
-                  {matchResult.score}%
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="plain-sub">
+              <span className="text-xs font-semibold text-[var(--i-label2)]">{matchResult.host_name}</span>
+              <strong>{matchResult.host_title}</strong>
+            </div>
+            <div className="plain-sub">
+              <span className="text-xs font-semibold text-[var(--i-label2)]">{matchResult.guest_name}</span>
+              <strong>{matchResult.guest_title}</strong>
+            </div>
+          </div>
+
+          <div className="cliffhanger">{matchResult.conflict_teaser}</div>
+
+          {matchResult.deep_unlocked && matchResult.conflict_deep ? (
+            <div className="vault-open">
+              <span className="badge badge-green">
+                <span className="dot" />
+                {en ? "Hidden Conflict Radar · Unlocked" : "Điểm dễ va chạm nhất · Đã mở khoá"}
+              </span>
+              <p className="text-[15px] leading-relaxed">{matchResult.conflict_deep}</p>
+            </div>
+          ) : (
+            <div className="blur-gate">
+              <strong className="text-base">
+                {en ? "Hidden Conflict Trigger & Reset Rule" : "Chủ đề dễ gây cãi nhau nhất & Luật hạ nhiệt"}
+              </strong>
+              <div className="blur-wrap">
+                <div className="blur-txt" aria-hidden="true">
+                  <p>Under deadline or money pressure, one partner pushes for instant closure while the other withdraws to process privately.</p>
+                  <p>Without a shared cooldown rule, small disagreements escalate into repeating patterns within six months.</p>
                 </div>
-                <h2 style={{ fontSize: 22, lineHeight: "28px", fontWeight: 700 }}>
-                  {en ? "Natural Sync Index" : "Chỉ số đồng bộ tự nhiên"}
-                </h2>
-                <p style={{ fontSize: 15, lineHeight: "22px", color: "var(--i-label2)" }}>{matchResult.strength}</p>
-              </div>
-              <div className="grid" style={{ gap: 10 }}>
-                <div className="card-soft">
-                  <span style={{ fontSize: 12, color: "var(--i-label2)", fontWeight: 600 }}>{matchResult.host_name}</span>
-                  <strong>{matchResult.host_title}</strong>
-                </div>
-                <div className="card-soft">
-                  <span style={{ fontSize: 12, color: "var(--i-label2)", fontWeight: 600 }}>{matchResult.guest_name}</span>
-                  <strong>{matchResult.guest_title}</strong>
+                <div className="blur-cta">
+                  <GlassButton
+                    size="lg"
+                    material="tinted"
+                    className="bg-[#0088FF] text-white"
+                    icon={<LockIcon />}
+                    onClick={() => onRequestUnlock("pair_deep", `pair:${activePairCode}`)}
+                  >
+                    {en ? "Unlock Conflict Radar · $1.49" : "Mở chủ đề dễ va chạm · 29.000 ₫"}
+                  </GlassButton>
                 </div>
               </div>
             </div>
-
-            <div className="cliffhanger">{matchResult.conflict_teaser}</div>
-
-            {matchResult.deep_unlocked && matchResult.conflict_deep ? (
-              <div className="card-soft" style={{ borderColor: "var(--i-green)", background: "color-mix(in srgb, var(--i-green) 6%, var(--i-card))" }}>
-                <span className="badge badge-green">
-                  <span className="dot" />
-                  {en ? "Hidden Conflict Radar · Unlocked" : "Điểm dễ va chạm nhất · Đã mở khoá"}
-                </span>
-                <p style={{ fontSize: 15, lineHeight: "23px" }}>{matchResult.conflict_deep}</p>
-              </div>
-            ) : (
-              <div className="blur-gate">
-                <strong style={{ fontSize: 16 }}>
-                  {en ? "Hidden Conflict Trigger & Reset Rule" : "Chủ đề dễ gây cãi nhau nhất & Luật hạ nhiệt"}
-                </strong>
-                <div className="blur-wrap">
-                  <div className="blur-txt" aria-hidden="true">
-                    <p>Under deadline or money pressure, one partner pushes for instant closure while the other withdraws to process privately.</p>
-                    <p>Without a shared cooldown rule, small disagreements escalate into repeating patterns within six months.</p>
-                  </div>
-                  <div className="blur-cta">
-                    <button
-                      type="button"
-                      className="btn btn-md btn-pri"
-                      onClick={() => onRequestUnlock("pair_deep", `pair:${activePairCode}`)}
-                    >
-                      <LockIcon />
-                      {en ? "Unlock Conflict Radar · $1.49" : "Mở chủ đề dễ va chạm · 29.000 ₫"}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
+          )}
         </div>
       )}
     </div>

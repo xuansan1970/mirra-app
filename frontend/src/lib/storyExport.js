@@ -43,7 +43,6 @@ export function analyzeElementPixels(imgOrVideo, sourceLabel) {
   const std = Math.sqrt(Math.max(0, lq / n - mean * mean));
   const avgEdge = edgeSum / ((sz - 2) * (sz - 2));
 
-  // Center-crop square preview for clean portrait rendering
   const srcW = imgOrVideo.videoWidth || imgOrVideo.naturalWidth || imgOrVideo.width || 320;
   const srcH = imgOrVideo.videoHeight || imgOrVideo.naturalHeight || imgOrVideo.height || 320;
   const minSide = Math.min(srcW, srcH);
@@ -89,7 +88,38 @@ export function downloadEnhancedPortrait(dataUrl, enhanceBoost) {
   img.src = dataUrl;
 }
 
+const PALETTE = {
+  light: {
+    bg: "#fbfbfc",
+    card: "#ffffff",
+    border: "#e5e5ea",
+    ink: "#0b0b0c",
+    sub: "#66666e",
+    muted: "#6e6e75",
+    track: "#ececee",
+    accent: "#3291ff"
+  },
+  dark: {
+    bg: "#08090a",
+    card: "#0d0e10",
+    border: "#26272b",
+    ink: "#f4f4f5",
+    sub: "#8e8f98",
+    muted: "#7c7d85",
+    track: "rgba(255,255,255,0.12)",
+    accent: "#3291ff"
+  }
+};
+
+function toneColor(c, accent) {
+  if (c === "green") return "#16A34A";
+  if (c === "teal") return "#0E7490";
+  if (c === "orange") return "#D97706";
+  return accent;
+}
+
 export function downloadStoryPng(result, appName, dark, format = "story") {
+  const p = dark ? PALETTE.dark : PALETTE.light;
   const isSquare = format === "square";
   const w = 1080;
   const h = isSquare ? 1080 : 1920;
@@ -98,73 +128,76 @@ export function downloadStoryPng(result, appName, dark, format = "story") {
   c.height = h;
   const ctx = c.getContext("2d");
 
-  ctx.fillStyle = dark ? "#0F1422" : "#F4F6FA";
+  ctx.fillStyle = p.bg;
   ctx.fillRect(0, 0, w, h);
 
-  const pad = isSquare ? 56 : 72;
-  const cardTop = isSquare ? 56 : 150;
+  const pad = isSquare ? 52 : 68;
+  const cardTop = isSquare ? 52 : 140;
   const cardH = h - cardTop * 2;
-  ctx.fillStyle = dark ? "#171F32" : "#FFFFFF";
+  ctx.fillStyle = p.card;
   ctx.beginPath();
-  ctx.roundRect(pad, cardTop, w - pad * 2, cardH, 48);
+  ctx.roundRect(pad, cardTop, w - pad * 2, cardH, 40);
   ctx.fill();
+  ctx.strokeStyle = p.border;
+  ctx.lineWidth = 2;
+  ctx.stroke();
 
   const left = pad + 56;
   const right = w - pad - 56;
   const innerW = right - left;
 
-  // Pill header
-  ctx.fillStyle = "#007AFF";
+  // Brand tag
+  ctx.fillStyle = p.accent;
   ctx.beginPath();
-  ctx.roundRect(left, cardTop + 56, 330, 56, 28);
+  ctx.roundRect(left, cardTop + 56, 336, 54, 27);
   ctx.fill();
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = '700 25px "Be Vietnam Pro", -apple-system, sans-serif';
-  ctx.fillText(`MIRRA · ${appName.toUpperCase()}`, left + 28, cardTop + 93);
+  ctx.font = '700 24px "Be Vietnam Pro", -apple-system, sans-serif';
+  ctx.fillText(`MIRRA / ${appName.toUpperCase()}`, left + 26, cardTop + 92);
 
   // Hero metric
-  ctx.fillStyle = "#007AFF";
-  ctx.font = `700 ${isSquare ? 106 : 138}px "Be Vietnam Pro", -apple-system, sans-serif`;
-  ctx.fillText(result.hero_num || "", left, cardTop + (isSquare ? 240 : 292));
+  ctx.fillStyle = p.accent;
+  ctx.font = `700 ${isSquare ? 104 : 138}px "Be Vietnam Pro", -apple-system, sans-serif`;
+  ctx.fillText(result.hero_num || "", left, cardTop + (isSquare ? 236 : 292));
 
-  ctx.fillStyle = dark ? "#A5B4CC" : "#475569";
+  ctx.fillStyle = p.sub;
   ctx.font = `600 ${isSquare ? 28 : 34}px "Be Vietnam Pro", -apple-system, sans-serif`;
-  ctx.fillText(result.hero_sub || "", left, cardTop + (isSquare ? 290 : 352));
+  ctx.fillText(result.hero_sub || "", left, cardTop + (isSquare ? 286 : 352));
 
-  ctx.fillStyle = dark ? "#F2F5FB" : "#0B1220";
-  ctx.font = `700 ${isSquare ? 42 : 54}px "Be Vietnam Pro", -apple-system, sans-serif`;
-  const afterTitleY = wrapText(ctx, result.title || "", left, cardTop + (isSquare ? 372 : 458), innerW, isSquare ? 54 : 68);
+  ctx.fillStyle = p.ink;
+  ctx.font = `700 ${isSquare ? 40 : 52}px "Be Vietnam Pro", -apple-system, sans-serif`;
+  const afterTitleY = wrapText(ctx, result.title || "", left, cardTop + (isSquare ? 366 : 454), innerW, isSquare ? 52 : 66);
 
-  ctx.fillStyle = dark ? "#CBD5E1" : "#334155";
-  ctx.font = `400 ${isSquare ? 28 : 34}px "Be Vietnam Pro", -apple-system, sans-serif`;
-  const afterDescY = wrapText(ctx, result.half_free || "", left, afterTitleY + (isSquare ? 28 : 44), innerW, isSquare ? 40 : 50);
+  ctx.fillStyle = p.sub;
+  ctx.font = `400 ${isSquare ? 27 : 33}px "Be Vietnam Pro", -apple-system, sans-serif`;
+  const afterDescY = wrapText(ctx, result.half_free || "", left, afterTitleY + (isSquare ? 28 : 42), innerW, isSquare ? 38 : 48);
 
-  let by = Math.max(afterDescY + (isSquare ? 46 : 74), cardTop + (isSquare ? 590 : 880));
+  let by = Math.max(afterDescY + (isSquare ? 44 : 74), cardTop + (isSquare ? 580 : 870));
   const bars = (result.bento || []).slice(0, isSquare ? 3 : 4);
   bars.forEach((b) => {
-    ctx.fillStyle = dark ? "#F2F5FB" : "#0B1220";
-    ctx.font = `600 ${isSquare ? 26 : 32}px "Be Vietnam Pro", -apple-system, sans-serif`;
+    ctx.fillStyle = p.ink;
+    ctx.font = `600 ${isSquare ? 25 : 31}px "Be Vietnam Pro", -apple-system, sans-serif`;
     ctx.fillText(b.l, left, by);
     ctx.textAlign = "right";
-    ctx.fillStyle = "#007AFF";
+    ctx.fillStyle = p.accent;
     ctx.fillText(b.v, right, by);
     ctx.textAlign = "left";
 
-    ctx.fillStyle = dark ? "rgba(255,255,255,.12)" : "rgba(15,23,42,.10)";
+    ctx.fillStyle = p.track;
     ctx.beginPath();
     ctx.roundRect(left, by + 18, innerW, isSquare ? 16 : 22, 11);
     ctx.fill();
 
-    ctx.fillStyle = b.c === "green" ? "#22C55E" : b.c === "teal" ? "#06B6D4" : b.c === "orange" ? "#F59E0B" : "#007AFF";
+    ctx.fillStyle = toneColor(b.c, p.accent);
     ctx.beginPath();
     ctx.roundRect(left, by + 18, Math.max(36, innerW * ((b.p || 50) / 100)), isSquare ? 16 : 22, 11);
     ctx.fill();
-    by += isSquare ? 92 : 132;
+    by += isSquare ? 90 : 132;
   });
 
-  ctx.fillStyle = dark ? "#64748B" : "#64748B";
-  ctx.font = `600 ${isSquare ? 24 : 28}px "Be Vietnam Pro", -apple-system, sans-serif`;
-  ctx.fillText("MIRRA · Self-Discovery Studio", left, cardTop + cardH - 48);
+  ctx.fillStyle = p.muted;
+  ctx.font = `600 ${isSquare ? 23 : 27}px "Be Vietnam Pro", -apple-system, sans-serif`;
+  ctx.fillText("MIRRA — Self-Discovery Studio", left, cardTop + cardH - 48);
 
   const a = document.createElement("a");
   a.download = `mirra-${appName.toLowerCase()}-${isSquare ? "1x1" : "9x16"}.png`;
@@ -172,73 +205,161 @@ export function downloadStoryPng(result, appName, dark, format = "story") {
   a.click();
 }
 
+export function downloadDnaCardPng(synthesis, dark, format = "story") {
+  if (!synthesis) return;
+  const p = dark ? PALETTE.dark : PALETTE.light;
+  const isSquare = format === "square";
+  const w = 1080;
+  const h = isSquare ? 1080 : 1920;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d");
+
+  ctx.fillStyle = p.bg;
+  ctx.fillRect(0, 0, w, h);
+
+  const pad = isSquare ? 52 : 68;
+  const cardTop = isSquare ? 52 : 140;
+  const cardH = h - cardTop * 2;
+  ctx.fillStyle = p.card;
+  ctx.beginPath();
+  ctx.roundRect(pad, cardTop, w - pad * 2, cardH, 40);
+  ctx.fill();
+  ctx.strokeStyle = p.border;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  const left = pad + 56;
+  const right = w - pad - 56;
+  const innerW = right - left;
+
+  ctx.fillStyle = p.accent;
+  ctx.beginPath();
+  ctx.roundRect(left, cardTop + 56, 356, 54, 27);
+  ctx.fill();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = '700 24px "Be Vietnam Pro", -apple-system, sans-serif';
+  ctx.fillText(`MIRRA DNA (${synthesis.completed_count || 0}/4)`, left + 26, cardTop + 92);
+
+  ctx.fillStyle = p.accent;
+  ctx.font = `700 ${isSquare ? 108 : 146}px "Be Vietnam Pro", -apple-system, sans-serif`;
+  ctx.fillText(`${synthesis.overall_index || 0}/100`, left, cardTop + (isSquare ? 240 : 300));
+
+  ctx.fillStyle = p.ink;
+  ctx.font = `700 ${isSquare ? 42 : 56}px "Be Vietnam Pro", -apple-system, sans-serif`;
+  const afterArch = wrapText(ctx, synthesis.archetype || "MIRRA DNA", left, cardTop + (isSquare ? 326 : 416), innerW, isSquare ? 54 : 68);
+
+  ctx.fillStyle = p.sub;
+  ctx.font = `400 ${isSquare ? 26 : 33}px "Be Vietnam Pro", -apple-system, sans-serif`;
+  const afterSup = wrapText(ctx, synthesis.superpower || synthesis.tagline || "", left, afterArch + (isSquare ? 26 : 40), innerW, isSquare ? 38 : 48);
+
+  let by = Math.max(afterSup + (isSquare ? 42 : 76), cardTop + (isSquare ? 540 : 860));
+  const tones = ["", "teal", "orange", "green"];
+  (synthesis.pillars || []).forEach((pil, idx) => {
+    ctx.fillStyle = p.ink;
+    ctx.font = `600 ${isSquare ? 25 : 31}px "Be Vietnam Pro", -apple-system, sans-serif`;
+    ctx.fillText(pil.label, left, by);
+    ctx.textAlign = "right";
+    ctx.fillStyle = pil.done ? p.accent : p.muted;
+    ctx.fillText(pil.done ? `${pil.score}/100` : "—", right, by);
+    ctx.textAlign = "left";
+
+    ctx.fillStyle = p.track;
+    ctx.beginPath();
+    ctx.roundRect(left, by + 18, innerW, isSquare ? 16 : 22, 11);
+    ctx.fill();
+
+    if (pil.done) {
+      ctx.fillStyle = toneColor(tones[idx], p.accent);
+      ctx.beginPath();
+      ctx.roundRect(left, by + 18, Math.max(36, innerW * (pil.score / 100)), isSquare ? 16 : 22, 11);
+      ctx.fill();
+    }
+    by += isSquare ? 88 : 132;
+  });
+
+  ctx.fillStyle = p.muted;
+  ctx.font = `600 ${isSquare ? 23 : 27}px "Be Vietnam Pro", -apple-system, sans-serif`;
+  ctx.fillText("MIRRA — Cross-App Identity Blueprint", left, cardTop + cardH - 48);
+
+  const a = document.createElement("a");
+  a.download = `mirra-dna-${isSquare ? "1x1" : "9x16"}.png`;
+  a.href = c.toDataURL("image/png");
+  a.click();
+}
+
 export function downloadPairStoryPng(matchResult, code, dark) {
+  const p = dark ? PALETTE.dark : PALETTE.light;
   const c = document.createElement("canvas");
   c.width = 1080;
   c.height = 1920;
   const ctx = c.getContext("2d");
 
-  ctx.fillStyle = dark ? "#0F1422" : "#F4F6FA";
+  ctx.fillStyle = p.bg;
   ctx.fillRect(0, 0, 1080, 1920);
 
-  ctx.fillStyle = dark ? "#171F32" : "#FFFFFF";
+  ctx.fillStyle = p.card;
   ctx.beginPath();
-  ctx.roundRect(72, 160, 936, 1600, 52);
+  ctx.roundRect(68, 150, 944, 1620, 44);
   ctx.fill();
+  ctx.strokeStyle = p.border;
+  ctx.lineWidth = 2;
+  ctx.stroke();
 
-  const left = 136;
-  const right = 944;
+  const left = 132;
+  const right = 948;
   const innerW = right - left;
 
-  ctx.fillStyle = "#007AFF";
+  ctx.fillStyle = p.accent;
   ctx.beginPath();
-  ctx.roundRect(left, 232, 360, 60, 30);
+  ctx.roundRect(left, 224, 360, 56, 28);
   ctx.fill();
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = '700 26px "Be Vietnam Pro", -apple-system, sans-serif';
-  ctx.fillText(`MIRRA MATCH · ${code}`, left + 28, 271);
+  ctx.font = '700 25px "Be Vietnam Pro", -apple-system, sans-serif';
+  ctx.fillText(`MIRRA MATCH / ${code}`, left + 26, 261);
 
-  ctx.fillStyle = dark ? "#A5B4CC" : "#475569";
+  ctx.fillStyle = p.sub;
   ctx.font = '600 38px "Be Vietnam Pro", -apple-system, sans-serif';
-  ctx.fillText(`${matchResult.host_name}  ×  ${matchResult.guest_name}`, left, 382);
+  ctx.fillText(`${matchResult.host_name}  ×  ${matchResult.guest_name}`, left, 372);
 
-  ctx.fillStyle = "#007AFF";
-  ctx.font = '700 170px "Be Vietnam Pro", -apple-system, sans-serif';
-  ctx.fillText(`${matchResult.score}%`, left, 566);
+  ctx.fillStyle = p.accent;
+  ctx.font = '700 172px "Be Vietnam Pro", -apple-system, sans-serif';
+  ctx.fillText(`${matchResult.score}%`, left, 558);
 
-  ctx.fillStyle = dark ? "#F2F5FB" : "#0B1220";
-  ctx.font = '700 48px "Be Vietnam Pro", -apple-system, sans-serif';
-  const y1 = wrapText(ctx, matchResult.dynamic_label || "Natural Sync Index", left, 660, innerW, 62);
+  ctx.fillStyle = p.ink;
+  ctx.font = '700 46px "Be Vietnam Pro", -apple-system, sans-serif';
+  const y1 = wrapText(ctx, matchResult.dynamic_label || "Natural Sync Index", left, 650, innerW, 60);
 
-  ctx.fillStyle = dark ? "#CBD5E1" : "#334155";
-  ctx.font = '400 34px "Be Vietnam Pro", -apple-system, sans-serif';
-  const y2 = wrapText(ctx, matchResult.strength || "", left, y1 + 36, innerW, 50);
+  ctx.fillStyle = p.sub;
+  ctx.font = '400 33px "Be Vietnam Pro", -apple-system, sans-serif';
+  const y2 = wrapText(ctx, matchResult.strength || "", left, y1 + 36, innerW, 48);
 
   let by = Math.max(y2 + 80, 1040);
   (matchResult.dimensions || []).forEach((dim) => {
-    ctx.fillStyle = dark ? "#F2F5FB" : "#0B1220";
-    ctx.font = '600 32px "Be Vietnam Pro", -apple-system, sans-serif';
+    ctx.fillStyle = p.ink;
+    ctx.font = '600 31px "Be Vietnam Pro", -apple-system, sans-serif';
     ctx.fillText(dim.label, left, by);
     ctx.textAlign = "right";
-    ctx.fillStyle = "#007AFF";
+    ctx.fillStyle = p.accent;
     ctx.fillText(`${dim.score}%`, right, by);
     ctx.textAlign = "left";
 
-    ctx.fillStyle = dark ? "rgba(255,255,255,.12)" : "rgba(15,23,42,.10)";
+    ctx.fillStyle = p.track;
     ctx.beginPath();
     ctx.roundRect(left, by + 20, innerW, 22, 11);
     ctx.fill();
 
-    ctx.fillStyle = dim.tone === "green" ? "#22C55E" : dim.tone === "teal" ? "#06B6D4" : "#007AFF";
+    ctx.fillStyle = toneColor(dim.tone, p.accent);
     ctx.beginPath();
     ctx.roundRect(left, by + 20, Math.max(40, innerW * (dim.score / 100)), 22, 11);
     ctx.fill();
     by += 130;
   });
 
-  ctx.fillStyle = "#64748B";
-  ctx.font = '600 28px "Be Vietnam Pro", -apple-system, sans-serif';
-  ctx.fillText("MIRRA · Compare your profile in 30 seconds", left, 1690);
+  ctx.fillStyle = p.muted;
+  ctx.font = '600 27px "Be Vietnam Pro", -apple-system, sans-serif';
+  ctx.fillText("MIRRA — Compare your profile in 30 seconds", left, 1696);
 
   const a = document.createElement("a");
   a.download = `mirra-match-${code.toLowerCase()}.png`;

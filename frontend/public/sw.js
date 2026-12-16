@@ -1,14 +1,23 @@
-const CACHE = "mirra-shell-v4";
+const CACHE = "mirra-shell-v5";
+
 self.addEventListener("install", (e) => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "./manifest.webmanifest"]).catch(() => {})));
+  e.waitUntil(
+    caches
+      .open(CACHE)
+      .then((c) => c.addAll(["./", "./manifest.webmanifest"]).catch(() => {}))
+  );
 });
+
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+    )
   );
   self.clients.claim();
 });
+
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || e.request.url.includes("/api/")) return;
   e.respondWith(

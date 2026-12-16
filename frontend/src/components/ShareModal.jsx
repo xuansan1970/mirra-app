@@ -1,14 +1,24 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { APPS } from "../data/appsData";
 import { CloseIcon, SparkIcon } from "./Icons";
 import { BentoGrid } from "./Visuals";
 
 export function ShareModal({ shareData, lang = "vi", onClose, onTryApp }) {
+  useEffect(() => {
+    if (!shareData) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [shareData, onClose]);
+
   if (!shareData) return null;
   const en = lang === "en";
   const r = shareData.result;
-  const appName = APPS[shareData.app_key]?.name || shareData.app_key;
+  const appDef = APPS[shareData.app_key];
+  const appName = appDef?.name || shareData.app_key;
 
   return createPortal(
     <div
@@ -20,12 +30,12 @@ export function ShareModal({ shareData, lang = "vi", onClose, onTryApp }) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="sheet">
+      <div className={`sheet tone-${appDef?.tone || "cobalt"}`}>
         <div className="sheet-grab" />
         <div className="sheet-hd">
-          <span className="badge badge-blue">
+          <span className="badge badge-lens">
             <span className="dot" />
-            MIRRA · {appName}
+            MIRRA / {appName}
           </span>
           <button type="button" className="cbtn" onClick={onClose} aria-label={en ? "Close" : "Đóng"}>
             <CloseIcon />
@@ -48,7 +58,7 @@ export function ShareModal({ shareData, lang = "vi", onClose, onTryApp }) {
           onClick={() => onTryApp(shareData.app_key)}
         >
           <SparkIcon />
-          {en ? `Discover Your ${appName} Score (30s)` : `Đo ngay kết quả ${appName} của bạn (30 giây)`}
+          {en ? `Measure Your ${appName} Score (30s)` : `Đo ngay kết quả ${appName} của bạn (30 giây)`}
         </button>
       </div>
     </div>,

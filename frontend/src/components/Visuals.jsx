@@ -25,7 +25,7 @@ export function QuadrantChart({ mp = 64, ap = 70, stressed = false, stressNote =
           <text x="20" y="103" textAnchor="start" fill="var(--i-teal)" fontSize="10" fontWeight="600">
             {en ? "Intuition" : "Trực giác"}
           </text>
-          <text x="280" y="103" textAnchor="end" fill="var(--accent)" fontSize="10" fontWeight="600">
+          <text x="280" y="103" textAnchor="end" fill="var(--lens-accent)" fontSize="10" fontWeight="600">
             {en ? "Structure" : "Cấu trúc"}
           </text>
 
@@ -40,17 +40,15 @@ export function QuadrantChart({ mp = 64, ap = 70, stressed = false, stressNote =
             cx={cx}
             cy={cy}
             r="16"
-            fill={stressed ? "color-mix(in srgb, var(--i-orange) 18%, transparent)" : "color-mix(in srgb, var(--accent) 18%, transparent)"}
-            style={{ transition: "all 320ms cubic-bezier(0.22,1,0.36,1)" }}
+            fill={stressed ? "color-mix(in srgb, var(--i-orange) 18%, transparent)" : "color-mix(in srgb, var(--lens-accent) 18%, transparent)"}
           />
           <circle
             cx={cx}
             cy={cy}
             r="7"
-            fill={stressed ? "var(--i-orange)" : "var(--accent)"}
+            fill={stressed ? "var(--i-orange)" : "var(--lens-accent)"}
             stroke="var(--i-card)"
             strokeWidth="2.5"
-            style={{ transition: "all 320ms cubic-bezier(0.22,1,0.36,1)" }}
           />
         </svg>
       </div>
@@ -60,7 +58,7 @@ export function QuadrantChart({ mp = 64, ap = 70, stressed = false, stressNote =
             ? (en ? "Shadow shift under sudden pressure" : "Dịch chuyển khi bị dồn áp lực")
             : (en ? "Baseline daily coordinate" : "Toạ độ năng lượng hằng ngày")}
         </span>
-        <strong className="num t-xs" style={{ color: stressed ? "var(--i-orange)" : "var(--accent)" }}>
+        <strong className={`num t-xs ${stressed ? "ink-orange" : "ink-lens"}`}>
           {stressed ? `${100 - mp}% / ${mp}%` : `${mp}% / ${100 - mp}%`}
         </strong>
       </div>
@@ -81,25 +79,25 @@ export function BellCurveChart({ score = 84, label = "Top 16%", lang = "vi" }) {
       <svg viewBox="0 0 300 198" width="100%" role="img" aria-label="Genius percentile bell curve">
         <path
           d="M 20 170 C 65 170, 95 44, 150 44 C 205 44, 235 170, 280 170 L 280 176 L 20 176 Z"
-          fill="color-mix(in srgb, var(--accent) 10%, transparent)"
+          fill="color-mix(in srgb, var(--lens-accent) 11%, transparent)"
         />
         <path
           d="M 20 170 C 65 170, 95 44, 150 44 C 205 44, 235 170, 280 170"
           fill="none"
-          stroke="var(--accent)"
+          stroke="var(--lens-accent)"
           strokeWidth="2.5"
         />
         <line x1="20" y1="170" x2="280" y2="170" stroke="var(--i-sep)" strokeWidth="1" />
-        <line x1={x} y1={y} x2={x} y2="170" stroke="var(--accent)" strokeWidth="1.5" strokeDasharray="3 3" />
-        <circle cx={x} cy={y} r="7" fill="var(--accent)" stroke="var(--i-card)" strokeWidth="2.5" />
-        <rect x={Math.min(186, Math.max(24, x - 52))} y={Math.max(10, y - 34)} width="104" height="22" rx="11" fill="var(--accent)" />
+        <line x1={x} y1={y} x2={x} y2="170" stroke="var(--lens-accent)" strokeWidth="1.5" strokeDasharray="3 3" />
+        <circle cx={x} cy={y} r="7" fill="var(--lens-accent)" stroke="var(--i-card)" strokeWidth="2.5" />
+        <rect x={Math.min(186, Math.max(24, x - 52))} y={Math.max(10, y - 34)} width="104" height="22" rx="11" fill="var(--lens-accent)" />
         <text x={Math.min(238, Math.max(76, x))} y={Math.max(25, y - 19)} textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="700">
           {label}
         </text>
         <text x="150" y="190" textAnchor="middle" fill="var(--i-label2)" fontSize="10" fontWeight="600">
           {en ? "General Average" : "Trung bình đám đông"}
         </text>
-        <text x="276" y="190" textAnchor="end" fill="var(--accent)" fontSize="10" fontWeight="700">
+        <text x="276" y="190" textAnchor="end" fill="var(--lens-accent)" fontSize="10" fontWeight="700">
           {en ? "Outlier Zone" : "Vùng đột phá"}
         </text>
       </svg>
@@ -154,12 +152,11 @@ export function MindAgeBars({ bio = 26, mental = 32, finAge = 30, socAge = null,
 }
 
 export function IdentityRadarChart({ pillars = [] }) {
-  // 4 axes: Top (0), Right (1), Bottom (2), Left (3) with generous label breathing room
-  const cx = 180;
-  const cy = 124;
-  const maxR = 68;
+  const cx = 150;
+  const cy = 122;
+  const maxR = 72;
   const norm = (idx) => {
-    const s = pillars[idx]?.done ? Math.max(18, Math.min(100, pillars[idx].score || 50)) : 18;
+    const s = pillars[idx]?.done ? Math.max(20, Math.min(100, pillars[idx].score || 50)) : 18;
     return (s / 100) * maxR;
   };
   const r0 = norm(0);
@@ -170,7 +167,7 @@ export function IdentityRadarChart({ pillars = [] }) {
 
   return (
     <div className="chart-surface">
-      <svg viewBox="0 0 360 248" width="100%" role="img" aria-label="MIRRA 4-Pillar Identity Radar">
+      <svg viewBox="0 0 300 244" width="100%" role="img" aria-label="MIRRA 4-Pillar Identity Radar">
         {[0.33, 0.66, 1].map((scale) => {
           const r = maxR * scale;
           const pts = `${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`;
@@ -181,9 +178,9 @@ export function IdentityRadarChart({ pillars = [] }) {
 
         <polygon
           points={poly}
-          fill="color-mix(in srgb, var(--accent) 18%, transparent)"
+          fill="color-mix(in srgb, var(--accent) 16%, transparent)"
           stroke="var(--accent)"
-          strokeWidth="2.5"
+          strokeWidth="2.4"
         />
         {[
           { x: cx, y: cy - r0, done: pillars[0]?.done },
@@ -202,19 +199,120 @@ export function IdentityRadarChart({ pillars = [] }) {
           />
         ))}
 
-        <text x={cx} y="28" textAnchor="middle" fill="var(--i-label)" fontSize="11.5" fontWeight="700">
-          {pillars[0]?.label || "Structure"} {pillars[0]?.done ? `· ${pillars[0].score}` : ""}
+        <text x={cx} y="24" textAnchor="middle" fill="var(--i-label)" fontSize="11" fontWeight="700">
+          {pillars[0]?.label || "Polarity"} {pillars[0]?.done ? `(${pillars[0].score})` : ""}
         </text>
-        <text x={cx + maxR + 14} y={cy + 4} textAnchor="start" fill="var(--i-label)" fontSize="11.5" fontWeight="700">
-          {pillars[1]?.label || "Cognition"} {pillars[1]?.done ? `· ${pillars[1].score}` : ""}
+        <text x="292" y={cy + 4} textAnchor="end" fill="var(--i-label)" fontSize="11" fontWeight="700">
+          {pillars[1]?.label || "Cognition"} {pillars[1]?.done ? `(${pillars[1].score})` : ""}
         </text>
-        <text x={cx} y="226" textAnchor="middle" fill="var(--i-label)" fontSize="11.5" fontWeight="700">
-          {pillars[2]?.label || "Presence"} {pillars[2]?.done ? `· ${pillars[2].score}` : ""}
+        <text x={cx} y="230" textAnchor="middle" fill="var(--i-label)" fontSize="11" fontWeight="700">
+          {pillars[2]?.label || "Presence"} {pillars[2]?.done ? `(${pillars[2].score})` : ""}
         </text>
-        <text x={cx - maxR - 14} y={cy + 4} textAnchor="end" fill="var(--i-label)" fontSize="11.5" fontWeight="700">
-          {pillars[3]?.label || "Composure"} {pillars[3]?.done ? `· ${pillars[3].score}` : ""}
+        <text x="8" y={cy + 4} textAnchor="start" fill="var(--i-label)" fontSize="11" fontWeight="700">
+          {pillars[3]?.label || "Composure"} {pillars[3]?.done ? `(${pillars[3].score})` : ""}
         </text>
       </svg>
+    </div>
+  );
+}
+
+export function PulseTimeline({ recent = [], lang = "vi" }) {
+  const en = lang === "en";
+  const byDate = {};
+  recent.forEach((item) => {
+    byDate[item.date] = item;
+  });
+
+  // Build last 7 days anchored in UTC+7
+  const nowUtc7 = Date.now() + 7 * 3600 * 1000;
+  const days = [];
+  for (let offset = 6; offset >= 0; offset--) {
+    const d = new Date(nowUtc7 - offset * 86400 * 1000);
+    const iso = d.toISOString().slice(0, 10);
+    const label = `${d.getUTCDate()}/${d.getUTCMonth() + 1}`;
+    days.push({ iso, label, entry: byDate[iso] || null });
+  }
+
+  const moodName = {
+    focused: en ? "Focused" : "Sắc bén",
+    inspired: en ? "Inspired" : "Hứng khởi",
+    scattered: en ? "Scattered" : "Phân tán",
+    drained: en ? "Drained" : "Cạn pin"
+  };
+
+  return (
+    <div className="stack-xs">
+      <div className="row-between">
+        <span className="t-label">{en ? "Last 7 Days Energy Rhythm" : "Nhịp năng lượng 7 ngày gần nhất"}</span>
+        <span className="t-xs">{en ? "UTC+7" : "Múi giờ Việt Nam"}</span>
+      </div>
+      <div className="pulse-strip">
+        {days.map((d) => (
+          <div
+            key={d.iso}
+            className={`pulse-day ${d.entry ? "filled" : ""}`}
+            title={d.entry ? `${d.iso}: ${moodName[d.entry.mood_key] || d.entry.mood_key}` : d.iso}
+          >
+            <span className="t-xs num">{d.label}</span>
+            <span className={`pulse-dot ${d.entry?.mood_key || ""}`} />
+            <span className="t-xs truncate">
+              {d.entry ? moodName[d.entry.mood_key] : "—"}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function DeltaComparePanel({ comparison, lang = "vi", onClose }) {
+  if (!comparison) return null;
+  const en = lang === "en";
+  return (
+    <div className="card-accent stack-sm">
+      <div className="row-between">
+        <div className="stack-xs">
+          <span className="badge badge-blue">
+            <span className="dot" />
+            {en ? "Side-by-Side Comparison" : "So sánh giữa 2 lần đo"}
+          </span>
+          <strong className="t-h3">{comparison.headline}</strong>
+        </div>
+        {onClose && (
+          <button type="button" className="btn btn-sm btn-outline" onClick={onClose}>
+            {en ? "Close" : "Đóng"}
+          </button>
+        )}
+      </div>
+
+      <div className="row-between t-xs">
+        <span className="num">
+          {en ? "Before" : "Lần trước"}: <strong className="ink-strong">{comparison.older.hero_num}</strong> ({String(comparison.older.created_at || "").slice(0, 10)})
+        </span>
+        <span className="num">
+          {en ? "Latest" : "Lần mới"}: <strong className="ink-accent">{comparison.newer.hero_num}</strong> ({String(comparison.newer.created_at || "").slice(0, 10)})
+        </span>
+      </div>
+
+      <div className="delta-grid">
+        {(comparison.deltas || []).map((d) => {
+          const cls = d.delta > 0 ? "pos" : d.delta < 0 ? "neg" : "flat";
+          const sign = d.delta > 0 ? "+" : "";
+          return (
+            <div key={d.key} className="delta-card">
+              <span className="t-xs">{d.label}</span>
+              <div className="row-between">
+                <strong className="num t-sm ink-strong">
+                  {d.before} → {d.after}
+                </strong>
+                <span className={`delta-chip num ${cls}`}>
+                  {sign}{d.delta}{d.unit}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -225,7 +323,7 @@ export function MatchSyncRing({ score = 84 }) {
   const circ = 2 * Math.PI * r;
   const offset = circ * (1 - clamped / 100);
   return (
-    <svg viewBox="0 0 144 144" width="136" height="136" role="img" aria-label={`Compatibility ${clamped}%`}>
+    <svg viewBox="0 0 144 144" width="132" height="132" role="img" aria-label={`Compatibility ${clamped}%`}>
       <circle cx="72" cy="72" r={r} fill="none" stroke="var(--i-fill2)" strokeWidth="11" />
       <circle
         cx="72"
@@ -238,7 +336,6 @@ export function MatchSyncRing({ score = 84 }) {
         strokeDasharray={circ}
         strokeDashoffset={offset}
         transform="rotate(-90 72 72)"
-        style={{ transition: "stroke-dashoffset 600ms cubic-bezier(0.22,1,0.36,1)" }}
       />
       <text x="72" y="79" textAnchor="middle" fill="var(--i-label)" fontSize="30" fontWeight="700" className="num">
         {clamped}%
@@ -260,13 +357,13 @@ export function SandboxQrSvg({ payload = "VIETQR|MIRRA" }) {
       const inFinder = (r < 5 && c < 5) || (r < 5 && c >= size - 5) || (r >= size - 5 && c < 5);
       if (inFinder) continue;
       const bit = ((hash >>> ((r * 7 + c * 13) % 24)) ^ (r * 31 + c * 17)) & 1;
-      if (bit) cells.push(<rect key={`${r}-${c}`} x={12 + c * 8} y={12 + r * 8} width="7" height="7" rx="1.2" fill="#0F1422" />);
+      if (bit) cells.push(<rect key={`${r}-${c}`} x={12 + c * 8} y={12 + r * 8} width="7" height="7" rx="1.2" fill="#0F172A" />);
     }
   }
   const finder = (x, y) => (
     <g key={`f-${x}-${y}`}>
-      <rect x={x} y={y} width="38" height="38" rx="6" fill="none" stroke="#0F1422" strokeWidth="5" />
-      <rect x={x + 11} y={y + 11} width="16" height="16" rx="3" fill="#007AFF" />
+      <rect x={x} y={y} width="38" height="38" rx="6" fill="none" stroke="#0F172A" strokeWidth="5" />
+      <rect x={x + 11} y={y + 11} width="16" height="16" rx="3" fill="#1D4ED8" />
     </g>
   );
   return (
