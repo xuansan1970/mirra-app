@@ -134,8 +134,8 @@ export function SynthesisView({
               </span>
             </div>
             {completedCount > 0 && (
-              <div className="flex flex-wrap gap-2 max-w-full min-w-0 overflow-x-auto no-print">
-                <GlassButtonGroup key={`dna-exp-${dark ? "d" : "l"}`} material="clear" size="sm" aria-label="Export DNA">
+              <div className="flex flex-wrap gap-2 max-w-full min-w-0 overflow-x-auto no-scrollbar py-1 -my-1 no-print">
+                <GlassButtonGroup key={`dna-exp-${dark ? "d" : "l"}`} material="clear" size="sm" aria-label="Export DNA" className="share-pill-group">
                   <GlassButtonGroupItem
                     aria-label={t.saveStory}
                     onClick={() => {

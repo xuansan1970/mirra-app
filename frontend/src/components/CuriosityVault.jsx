@@ -225,7 +225,7 @@ export function CuriosityVault({
           </p>
         </div>
 
-        <div className="max-w-full min-w-0 overflow-x-auto">
+        <div className="max-w-full min-w-0 overflow-x-auto no-scrollbar py-1 -my-1">
           <GlassTabs
             key={`vault-tabs-${dark ? "d" : "l"}`}
             aria-label="Curiosity vault mode"
@@ -359,7 +359,7 @@ export function CuriosityVault({
               </div>
 
               {/* 3-Level Depth Escalator (WNRS Mechanic) */}
-              <div className="max-w-full min-w-0 overflow-x-auto">
+              <div className="max-w-full min-w-0 overflow-x-auto no-scrollbar py-1 -my-1">
                 <GlassTabs
                   key={`lvl-${dark ? "d" : "l"}`}
                   aria-label="Card depth level"

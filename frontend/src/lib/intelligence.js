@@ -631,8 +631,12 @@ export function buildLensBondAnalysis(matchResult, lens = "love", lang = "vi") {
     const sync = Math.min(97, Math.max(66, base + 2));
     const speed = Math.min(96, Math.max(64, base - 3));
     const resilience = Math.min(95, Math.max(62, base + 4));
+    const lensScore = Math.round((sync + speed + resilience) / 3);
     return {
-      lensScore: Math.round((sync + speed + resilience) / 3),
+      lensScore,
+      summary: en
+        ? `Co-Founder synergy reaches ${lensScore}%: ${host} & ${guest} balance complementary execution (${sync}%) and pressure resilience (${resilience}%), needing explicit ownership for decision velocity (${speed}%).`
+        : `Độ đồng bộ Cộng sự đạt ${lensScore}%: ${host} & ${guest} bù trừ mạnh ở năng lực (${sync}%) và sức bền áp lực (${resilience}%), chỉ cần chốt rõ người ra quyết định cuối (${speed}%).`,
       axes: [
         { label: en ? "Skill Complementarity" : "Bù trừ năng lực", val: sync, cls: "" },
         { label: en ? "Decision Velocity" : "Tốc độ chốt việc", val: speed, cls: "teal" },
@@ -656,8 +660,12 @@ export function buildLensBondAnalysis(matchResult, lens = "love", lang = "vi") {
     const sync = Math.min(98, Math.max(70, base + 4));
     const honesty = Math.min(96, Math.max(68, base + 1));
     const battery = Math.min(95, Math.max(65, base - 2));
+    const lensScore = Math.round((sync + honesty + battery) / 3);
     return {
-      lensScore: Math.round((sync + honesty + battery) / 3),
+      lensScore,
+      summary: en
+        ? `Close-friend resonance hits ${lensScore}%: effortless vibe sync (${sync}%) and radical honesty (${honesty}%), while preserving low-maintenance personal space (${battery}%).`
+        : `Độ hợp Bạn thân đạt ${lensScore}%: bắt sóng nhanh (${sync}%) và thẳng thắn tin cậy (${honesty}%), đồng thời giữ được không gian thoải mái không áp lực (${battery}%).`,
       axes: [
         { label: en ? "Vibe & Humor Sync" : "Cùng tần số nói chuyện", val: sync, cls: "green" },
         { label: en ? "Radical Honesty" : "Độ thẳng thắn tin cậy", val: honesty, cls: "" },
@@ -683,6 +691,7 @@ export function buildLensBondAnalysis(matchResult, lens = "love", lang = "vi") {
   const repair = Math.min(96, Math.max(66, base));
   return {
     lensScore: base,
+    summary: matchResult?.strength || "",
     axes: [
       { label: en ? "Magnetic Polarity Pull" : "Lực hút cảm xúc", val: pull, cls: "" },
       { label: en ? "Emotional Translation" : "Hiểu ý không cần nói nhiều", val: comm, cls: "teal" },

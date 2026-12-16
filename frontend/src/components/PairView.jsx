@@ -404,7 +404,7 @@ export function PairView({
                       <h2 className="t-h1">
                         {displayedMatch.host_name} × {displayedMatch.guest_name}
                       </h2>
-                      <p className="t-body">{displayedMatch.strength}</p>
+                      <p className="t-body">{bond.summary || displayedMatch.strength}</p>
                     </div>
                     <div className="row-center">
                       <MatchSyncRing score={bond.lensScore || matchScoreNum} />

@@ -834,6 +834,13 @@ export default function App() {
     { value: "profile", label: history.length > 0 ? `${t.navProfile} (${history.length})` : t.navProfile }
   ];
 
+  const mobileNavOptions = [
+    { value: "explore", label: en ? "Explore" : "Khám phá" },
+    { value: "dna", label: synthesis?.completed_count > 0 ? `DNA ${synthesis.completed_count}/4` : "DNA" },
+    { value: "match", label: en ? "Bonds" : "Hợp đôi" },
+    { value: "profile", label: history.length > 0 ? `${en ? "Me" : "Hồ sơ"} (${history.length})` : (en ? "Me" : "Hồ sơ") }
+  ];
+
   return (
     <>
       {/* SERENE MINIMAL HEADER — 3 CLEAN ELEMENTS, ZERO CLUTTER */}
@@ -1542,8 +1549,8 @@ export default function App() {
                       })()}
 
                       <div className="pt-2 flex flex-wrap items-center justify-between gap-3 max-w-full min-w-0 no-print">
-                        <div className="max-w-full min-w-0 overflow-x-auto">
-                          <GlassButtonGroup key={`share-grp-${dark ? "d" : "l"}`} material="clear" aria-label="Share" size="sm">
+                        <div className="max-w-full min-w-0 overflow-x-auto no-scrollbar py-1 -my-1">
+                          <GlassButtonGroup key={`share-grp-${dark ? "d" : "l"}`} material="clear" aria-label="Share" size="sm" className="share-pill-group">
                           <GlassButtonGroupItem
                             aria-label={t.saveStory}
                             onClick={() => {
@@ -2018,7 +2025,7 @@ export default function App() {
           size="sm"
           value={tab}
           onValueChange={setTab}
-          options={navOptions}
+          options={mobileNavOptions}
         />
       </nav>
 
@@ -2046,8 +2053,9 @@ export default function App() {
 
       <GlassToaster
         side="top"
-        align="end"
-        offset={76}
+        align="center"
+        offset={68}
+        className="w-[min(21rem,calc(100vw-2rem))]"
         labels={en ? { less: "Show less", clear: "Clear" } : { less: "Thu gọn", clear: "Xoá hết" }}
       />
     </>

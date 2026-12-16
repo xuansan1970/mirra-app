@@ -14,6 +14,8 @@ import {
   GlassSwap as OfficialGlassSwap,
   GlassTabs as OfficialGlassTabs
 } from "./liquid-glass";
+import { RangeSlider as OfficialRangeSlider } from "./liquid-glass/controls/RangeSlider";
+import { Switch as OfficialSwitch } from "./liquid-glass/controls/Switch";
 import { triggerOpticalSweep } from "../lib/liquidGlass";
 
 export { GlassStyles };
@@ -171,7 +173,7 @@ export function GlassSlider({
 /** Official WebGL2 Switch (vivid #34c759 track + magnifying glass circular knob) */
 export function GlassSwitch({ checked, onChange, ariaLabel, dark = false }) {
   return (
-    <div className="lg-control-switch">
+    <div className="lg-control-switch" aria-label={ariaLabel}>
       <OfficialSwitch
         checked={checked}
         onChange={() => onChange?.()}
@@ -179,7 +181,6 @@ export function GlassSwitch({ checked, onChange, ariaLabel, dark = false }) {
         size="md"
         color="#34c759"
         theme={dark ? "dark" : "light"}
-        aria-label={ariaLabel}
       />
     </div>
   );
