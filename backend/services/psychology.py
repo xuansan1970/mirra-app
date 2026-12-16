@@ -428,9 +428,10 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
 
     # MindAge
     bio = _safe_int(payload.get("real_age"), 26, 16, 72)
-    d_emo = sum(_safe_int(a.get("d"), 6, -30, 30) for a in answers) if answers else 22
-    d_fin = sum(_safe_int(a.get("f", a.get("d")), 6, -30, 30) for a in answers) if answers else 24
-    d_soc = sum(_safe_int(a.get("soc", a.get("d")), 5, -30, 30) for a in answers) if answers else 18
+    scale = (6.0 / len(answers)) if answers else 1.0
+    d_emo = sum(_safe_int(a.get("d"), 6, -30, 30) for a in answers) * scale if answers else 22
+    d_fin = sum(_safe_int(a.get("f", a.get("d")), 6, -30, 30) for a in answers) * scale if answers else 24
+    d_soc = sum(_safe_int(a.get("soc", a.get("d")), 5, -30, 30) for a in answers) * scale if answers else 18
     styles = {"secure": 0, "anxious": 0, "avoidant": 0}
     for a in answers:
         st = a.get("st", "secure")

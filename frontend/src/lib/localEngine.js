@@ -301,9 +301,10 @@ function computeProfile(appKey, payload, lang = "vi") {
 
   // MindAge
   const bio = Math.max(16, Math.min(72, Number(payload.real_age || 26)));
-  const dEmo = answers.length ? answers.reduce((s, a) => s + Number(a.d ?? 6), 0) : 22;
-  const dFin = answers.length ? answers.reduce((s, a) => s + Number(a.f ?? a.d ?? 6), 0) : 24;
-  const dSoc = answers.length ? answers.reduce((s, a) => s + Number(a.soc ?? a.d ?? 5), 0) : 18;
+  const scale = answers.length ? 6 / answers.length : 1;
+  const dEmo = answers.length ? answers.reduce((s, a) => s + Number(a.d ?? 6), 0) * scale : 22;
+  const dFin = answers.length ? answers.reduce((s, a) => s + Number(a.f ?? a.d ?? 6), 0) * scale : 24;
+  const dSoc = answers.length ? answers.reduce((s, a) => s + Number(a.soc ?? a.d ?? 5), 0) * scale : 18;
   const styles = { secure: 0, anxious: 0, avoidant: 0 };
   answers.forEach((a) => { const st = a.st || "secure"; styles[st] = (styles[st] || 0) + 1; });
   const topSt = answers.length ? Object.keys(styles).reduce((a, b) => (styles[b] > styles[a] ? b : a), "secure") : "secure";

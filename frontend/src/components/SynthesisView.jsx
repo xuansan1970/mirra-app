@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { APPS, DAILY_MOODS, UI } from "../data/appsData";
+import { ARCHETYPE_GALLERY, NUANCED_MOODS } from "../data/questionVault";
 import { copyText } from "../lib/clipboard";
 import { downloadDnaCardPng } from "../lib/storyExport";
 import { buildCrossTestParadoxes, buildSmartCoachAnswer } from "../lib/intelligence";
@@ -10,7 +11,8 @@ import {
   GlassButtonGroupItem,
   GlassButtonGroupSeparator,
   GlassCard,
-  GlassCounter
+  GlassCounter,
+  GlassTabs
 } from "@/components/liquid-glass";
 import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { AppGlyph, CheckIcon, CopyIcon, DnaIcon, DownloadIcon, ImageIcon, PrintIcon, PulseIcon, SendIcon } from "./Icons";
@@ -23,6 +25,7 @@ export function SynthesisView({
   history = [],
   synthesis = null,
   daily = { today: null, streak: 0, longest_streak: 0, total_checkins: 0, recent: [] },
+  vaultState = null,
   onDailyUpdated,
   onStartApp,
   onShowToast
@@ -30,6 +33,8 @@ export function SynthesisView({
   const t = UI[lang];
   const en = lang === "en";
   const [busyMood, setBusyMood] = useState("");
+  const [moodMode, setMoodMode] = useState("quick"); // quick (4) | ruler (12)
+  const [pickedNuance, setPickedNuance] = useState("");
   const [copied, setCopied] = useState(false);
   const [dnaPrompt, setDnaPrompt] = useState("");
   const [dnaReplies, setDnaReplies] = useState([]);
@@ -48,12 +53,17 @@ export function SynthesisView({
         "Làm sao dừng tự gánh & suy nghĩ quá nhiều khi áp lực?"
       ];
 
-  async function handleMoodClick(moodKey) {
+  async function handleMoodClick(moodKey, nuanceLabel = "") {
     setBusyMood(moodKey);
+    if (nuanceLabel) setPickedNuance(nuanceLabel);
     try {
       const res = await api.postDaily(moodKey, lang);
       onDailyUpdated?.(res.daily);
-      onShowToast?.(en ? "Daily Mirror Pulse logged." : "Đã ghi nhận Nhịp Gương hôm nay.");
+      onShowToast?.(
+        nuanceLabel
+          ? (en ? `Logged mood: ${nuanceLabel}` : `Đã ghi nhận sắc thái: ${nuanceLabel}`)
+          : (en ? "Daily Mirror Pulse logged." : "Đã ghi nhận Nhịp Gương hôm nay.")
+      );
     } catch (e) {
       onShowToast?.(e.message || "Error");
     } finally {
@@ -101,7 +111,7 @@ export function SynthesisView({
     <div className="stack-lg">
       {/* 1. SPATIAL LIQUID GLASS DNA HERO (DIMENSIONAL HD PORTRAIT) */}
       <section className="result-stage">
-        <AmbientAurora variant="polarity" dark={dark} watermark={completedCount > 0 ? String(synthesis?.overall_index || "") : "DNA"} />
+        <AmbientAurora variant="dna" dark={dark} watermark={completedCount > 0 ? String(synthesis?.overall_index || "") : "DNA"} />
 
         <GlassCard live blur={3} className="relative z-10 w-full min-w-0 max-w-full p-5 sm:p-8 grid gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
@@ -202,23 +212,22 @@ export function SynthesisView({
         </GlassCard>
       </section>
 
-      {/* 2. CO-STAR DAILY VERDICT & 1-TAP MORNING PULSE */}
-      <section className="plain-panel">
-        <div className="row-between">
-          <div className="row">
-            <div className="ic-box">
-              <PulseIcon />
+      {/* 2. CO-STAR DAILY VERDICT & HOW WE FEEL RULER PULSE */}
+      <section className="plain-panel !overflow-hidden">
+        <div className="mood-banner">
+          <img src="./art/mood-checkin.webp" alt="" loading="lazy" decoding="async" />
+          <div className="mood-banner-overlay">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="grid gap-0.5">
+                <span className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-white/80">
+                  {en ? "DAILY RULER CHECK-IN" : "NHỊP CẢM XÚC MỖI NGÀY"}
+                </span>
+                <h2 className="text-[22px] font-bold tracking-tight text-white">{t.dailyTitle}</h2>
+              </div>
+              <span className="rounded-full bg-white/20 backdrop-blur-md px-3 py-1 font-mono-num text-xs font-semibold text-white">
+                {en ? `${daily?.streak || 0}-day streak` : `Chuỗi ${daily?.streak || 0} ngày`}
+              </span>
             </div>
-            <div className="stack-xs">
-              <h2 className="t-h2">{t.dailyTitle}</h2>
-              <p className="t-sm">{t.dailySub}</p>
-            </div>
-          </div>
-          <div className="row-wrap">
-            <span className="badge badge-blue num">
-              <span className="dot" />
-              {en ? `${daily?.streak || 0}-day streak` : `Chuỗi ${daily?.streak || 0} ngày`}
-            </span>
           </div>
         </div>
 
@@ -240,24 +249,59 @@ export function SynthesisView({
           </div>
         </div>
 
-        <div className="mood-grid">
-          {DAILY_MOODS[lang].map((m) => {
-            const active = todayEntry?.mood_key === m.key;
-            return (
-              <button
-                key={m.key}
-                type="button"
-                className="mood-btn"
-                aria-pressed={active}
-                disabled={busyMood === m.key}
-                onClick={() => handleMoodClick(m.key)}
-              >
-                <strong className={`t-sm ${active ? "ink-accent" : "ink-strong"}`}>{m.label}</strong>
-                <span className="t-xs">{m.desc}</span>
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-[var(--i-label2)]">{t.dailySub}</span>
+          <GlassTabs
+            aria-label="Mood precision"
+            size="sm"
+            value={moodMode}
+            onValueChange={setMoodMode}
+            options={[
+              { value: "quick", label: en ? "Quick 4" : "4 Nhanh" },
+              { value: "ruler", label: en ? "12 Nuances (RULER)" : "12 Sắc thái" }
+            ]}
+          />
         </div>
+
+        {moodMode === "quick" ? (
+          <div className="mood-grid">
+            {DAILY_MOODS[lang].map((m) => {
+              const active = todayEntry?.mood_key === m.key;
+              return (
+                <button
+                  key={m.key}
+                  type="button"
+                  className="mood-btn"
+                  aria-pressed={active}
+                  disabled={busyMood === m.key}
+                  onClick={() => handleMoodClick(m.key, m.label)}
+                >
+                  <strong className={`t-sm ${active ? "ink-accent" : "ink-strong"}`}>{m.label}</strong>
+                  <span className="t-xs">{m.desc}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="ruler-grid">
+            {NUANCED_MOODS[lang].map((m) => {
+              const active = pickedNuance ? pickedNuance === m.label : todayEntry?.mood_key === m.bucket;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`mood-btn !p-3 ${active ? "border-[#0088FF]" : ""}`}
+                  aria-pressed={active}
+                  disabled={busyMood === m.bucket}
+                  onClick={() => handleMoodClick(m.bucket, m.label)}
+                >
+                  <strong className={`text-[13px] ${active ? "ink-accent" : "ink-strong"}`}>{m.label}</strong>
+                  <span className="text-[11px] text-[var(--i-label2)]">{m.desc}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {todayEntry?.insight && (
           <div className="card-accent">
@@ -274,6 +318,54 @@ export function SynthesisView({
         )}
 
         <PulseTimeline recent={daily?.recent || []} lang={lang} />
+      </section>
+
+      {/* 2.5 VISUAL ARCHETYPE COLLECTOR GALLERY (DIMENSIONAL / 16PERSONALITIES RETENTION) */}
+      <section className="plain-panel">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="grid gap-0.5">
+            <span className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[#0088FF]">
+              {en ? "ARCHETYPE COLLECTION" : "BỘ SƯU TẬP BẢN SẮC"}
+            </span>
+            <h2 className="t-h2">
+              {en ? "4 Collectible Identity Sculptures" : "4 Tác phẩm Bản sắc cần sưu tầm"}
+            </h2>
+          </div>
+          <span className="font-mono-num text-xs font-semibold text-[var(--i-label2)]">
+            {completedCount}/4 {en ? "Unlocked" : "Đã mở"} · {vaultState?.xp || 0} XP
+          </span>
+        </div>
+
+        <div className="archetype-grid">
+          {ARCHETYPE_GALLERY.map((item) => {
+            const unlocked = history.some((h) => h.app_key === item.unlockApp);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`archetype-tile ${unlocked ? "is-open" : "is-locked"}`}
+                onClick={() => onStartApp?.(item.unlockApp)}
+              >
+                <div className="archetype-img">
+                  <img src={item.art} alt={item[lang].name} loading="lazy" decoding="async" />
+                  <span className="archetype-rare">{item[lang].rare}</span>
+                </div>
+                <div className="p-3.5 grid gap-1 text-left">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[var(--i-label2)]">
+                      {APPS[item.unlockApp]?.name}
+                    </span>
+                    <span className={`font-mono-num text-[10px] font-bold ${unlocked ? "text-[#34C759]" : "text-[#0088FF]"}`}>
+                      {unlocked ? (en ? "COLLECTED" : "ĐÃ MỞ") : (en ? "TAP TO UNLOCK" : "MỞ NGAY")}
+                    </span>
+                  </div>
+                  <strong className="text-[14px] leading-snug">{item[lang].name}</strong>
+                  <span className="text-[12px] text-[var(--i-label2)]">{item[lang].sub}</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </section>
 
       {/* 3. DIMENSIONAL CROSS-TEST PARADOX ENGINE */}

@@ -18,7 +18,8 @@ import {
   GlassSlideToConfirm
 } from "./GlassPrimitives";
 import { MatchSyncRing } from "./Visuals";
-import { GlassTabs } from "@/components/liquid-glass";
+import { GlassCard, GlassTabs } from "@/components/liquid-glass";
+import { AmbientAurora } from "./LiquidBackdrop";
 import { buildLensBondAnalysis } from "../lib/intelligence";
 
 import { fmtUsd, fmtVnd } from "./PaywallSheet";
@@ -171,21 +172,31 @@ export function PairView({
 
   return (
     <div className="stack-lg">
+      {/* SPATIAL EDITORIAL BONDS HERO WITH WEBGL2 GLASS OVER ARTWORK */}
+      <section className="result-stage !p-6 sm:!p-9">
+        <AmbientAurora variant="bonds" dark={dark} watermark="SYNC" />
+
+        <GlassCard live blur={3} className="relative z-10 w-full min-w-0 max-w-full p-5 sm:p-7 grid gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="font-mono-num text-xs font-semibold uppercase tracking-wider opacity-70">
+              {en ? "MIRRA BONDS · THE PATTERN × PAIRED ENGINE" : "MIRRA BONDS · ĐỐI CHIẾU 2 NGƯỜI"}
+            </span>
+            <span className="font-mono-num text-xs font-semibold text-[#0088FF]">
+              {en ? "Love · Co-Founder · Close Friend" : "Tình yêu · Cộng sự · Bạn thân"}
+            </span>
+          </div>
+          <div className="grid gap-1.5 max-w-[620px]">
+            <h1 className="text-[26px] sm:text-[32px] leading-tight font-bold tracking-tight">{t.matchTitle}</h1>
+            <p className="text-[15px] leading-relaxed opacity-80">{t.matchSub}</p>
+          </div>
+        </GlassCard>
+      </section>
+
       <section className="card rail-frame">
         <span className="rivet rivet-tl" aria-hidden="true" />
         <span className="rivet rivet-tr" aria-hidden="true" />
         <span className="rivet rivet-bl" aria-hidden="true" />
         <span className="rivet rivet-br" aria-hidden="true" />
-
-        <div className="row">
-          <div className="ic-box ic-box-solid">
-            <MatchIcon />
-          </div>
-          <div className="stack-xs">
-            <h1 className="t-h1">{t.matchTitle}</h1>
-            <p className="t-sm">{t.matchSub}</p>
-          </div>
-        </div>
 
         {err && (
           <div className="error-box" role="alert">

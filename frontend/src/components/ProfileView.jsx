@@ -5,6 +5,8 @@ import { copyText, downloadJsonFile } from "../lib/clipboard";
 import { downloadStoryPng } from "../lib/storyExport";
 import { fmtUsd, fmtVnd } from "./PaywallSheet";
 import { GlassSwitch, GlassTabs } from "./GlassPrimitives";
+import { GlassCard } from "@/components/liquid-glass";
+import { AmbientAurora } from "./LiquidBackdrop";
 import { DeltaComparePanel } from "./Visuals";
 import {
   AlertIcon,
@@ -192,6 +194,27 @@ export function ProfileView({
 
   return (
     <div className="stack-lg">
+      {/* SPATIAL EDITORIAL ARCHIVE BANNER */}
+      <section className="result-stage !p-6 sm:!p-8">
+        <AmbientAurora variant="dna" artOverride="./art/archetype-gallery.webp" dark={dark} watermark={String(history.length).padStart(2, "0")} />
+        <GlassCard live blur={3} className="relative z-10 w-full min-w-0 max-w-full p-5 sm:p-6 grid gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono-num text-xs font-semibold uppercase tracking-wider opacity-70">
+              {en ? "MIRRA VAULT · ARCHIVE & RECOVERY" : "KHO LƯU TRỮ & ĐỒNG BỘ MIRRA"}
+            </span>
+            <span className="font-mono-num text-xs font-semibold text-[#0088FF]">
+              {isPro ? "MIRRA Pro" : (en ? `${history.length} profiles saved` : `${history.length} hồ sơ đã lưu`)}
+            </span>
+          </div>
+          <h1 className="text-[24px] sm:text-[28px] leading-tight font-bold tracking-tight">{t.profileTitle}</h1>
+          <p className="text-sm opacity-80">
+            {en
+              ? "Compare runs side-by-side, export JSON archives, or sync your access key across devices."
+              : "So sánh 2 lần đo theo thời gian, xuất dữ liệu JSON hoặc khôi phục mã truy cập sang máy khác."}
+          </p>
+        </GlassCard>
+      </section>
+
       {/* SAVED HISTORY VAULT */}
       <section className="card rail-frame">
         <span className="rivet rivet-tl" aria-hidden="true" />

@@ -39,6 +39,8 @@ import { runThemeSweep } from "./components/GlassPrimitives";
 import { BellCurveChart, MindAgeBars, QuadrantChart } from "./components/Visuals";
 import { FirstGlanceHUD, ScanCeremony } from "./components/KineticArtwork";
 import { AmbientAurora } from "./components/LiquidBackdrop";
+import { CuriosityVault } from "./components/CuriosityVault";
+import { loadVaultState } from "./data/questionVault";
 import {
   analyzeQuizBehavior,
   build7DayPlaybook,
@@ -56,7 +58,40 @@ const PaywallSheet = lazy(() => import("./components/PaywallSheet").then((m) => 
 const ShareModal = lazy(() => import("./components/ShareModal").then((m) => ({ default: m.ShareModal })));
 
 const DRAFT_KEY = "mirra_quiz_draft_v3";
+const SEEN_Q_KEY = "mirra_seen_q_v6";
 const APP_ORDER = ["polarity", "mindmirror", "firstglance", "mindage"];
+
+function sampleQuizPool(appKey, lang, targetCount = 6) {
+  const pool = APPS[appKey]?.[lang]?.qs || [];
+  if (pool.length <= targetCount) return pool.map((q, idx) => ({ ...q, _idx: idx }));
+  let seenMap = {};
+  try {
+    seenMap = JSON.parse(localStorage.getItem(SEEN_Q_KEY) || "{}");
+  } catch {
+    seenMap = {};
+  }
+  const prevSeen = new Set(Array.isArray(seenMap[appKey]) ? seenMap[appKey] : []);
+  const indexed = pool.map((q, idx) => ({ ...q, _idx: idx }));
+  const unseen = indexed.filter((x) => !prevSeen.has(x._idx));
+  const seen = indexed.filter((x) => prevSeen.has(x._idx));
+  const shuffle = (arr) => {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const chosen = [...shuffle(unseen), ...shuffle(seen)].slice(0, targetCount);
+  try {
+    const nextSeen = [...prevSeen, ...chosen.map((c) => c._idx)];
+    seenMap[appKey] = nextSeen.length >= pool.length ? chosen.map((c) => c._idx) : nextSeen;
+    localStorage.setItem(SEEN_Q_KEY, JSON.stringify(seenMap));
+  } catch {
+    // ignore
+  }
+  return chosen;
+}
 
 function fmtSpecPrice(spec, en, fallback) {
   if (!spec) return fallback;
@@ -297,6 +332,9 @@ export default function App() {
 
   // showcase | setup | quiz | ceremony | result | quota
   const [phase, setPhase] = useState("showcase");
+  const [quizDepth, setQuizDepth] = useState(6); // 6 (Quick 30s) | 12 (Deep HD)
+  const [sessionQs, setSessionQs] = useState([]);
+  const [vaultState, setVaultState] = useState(() => loadVaultState());
   const [qIdx, setQIdx] = useState(0);
   const [answers, setAnswers] = useState([]);
   const [pickedOptIdx, setPickedOptIdx] = useState(-1);
@@ -448,10 +486,11 @@ export default function App() {
     setDraft(null);
   }
 
-  function startExperience(key = activeApp) {
+  function startExperience(key = activeApp, customDepth = quizDepth) {
     stopCamera();
     clearDraft();
     setActiveApp(key);
+    setSessionQs(key === "firstglance" ? [] : sampleQuizPool(key, lang, customDepth));
     setQIdx(0);
     setAnswers([]);
     setPickedOptIdx(-1);
@@ -474,6 +513,13 @@ export default function App() {
     if (!draft) return;
     stopCamera();
     setActiveApp(draft.appKey);
+    const pool = APPS[draft.appKey]?.[lang]?.qs || [];
+    const savedIdxs = Array.isArray(draft.qIdxs) ? draft.qIdxs : null;
+    setSessionQs(
+      savedIdxs && savedIdxs.length
+        ? savedIdxs.map((i) => pool[i]).filter(Boolean)
+        : pool.slice(0, draft.depth || 6)
+    );
     setQIdx(draft.qIdx || 0);
     setAnswers(draft.answers || []);
     timingsRef.current = draft.timings || [];
@@ -559,16 +605,24 @@ export default function App() {
       setMicroFlash(en ? "Emotional age calibrated" : "Đang hiệu chỉnh tuổi cảm xúc");
     }
 
-    const qs = APPS[activeApp][lang].qs;
+    const activeQs = sessionQs.length ? sessionQs : APPS[activeApp][lang].qs.slice(0, quizDepth);
     setTimeout(() => {
       setPickedOptIdx(-1);
-      if (qIdx + 1 < qs.length) {
+      if (qIdx + 1 < activeQs.length) {
         const nextIdx = qIdx + 1;
         setAnswers(nextAnswers);
         setQIdx(nextIdx);
         qStartRef.current = Date.now();
         setTimerMs(0);
-        const saved = { appKey: activeApp, qIdx: nextIdx, answers: nextAnswers, timings: nextTimings, realAge };
+        const saved = {
+          appKey: activeApp,
+          qIdx: nextIdx,
+          answers: nextAnswers,
+          timings: nextTimings,
+          realAge,
+          depth: activeQs.length,
+          qIdxs: activeQs.map((x) => x._idx).filter((n) => typeof n === "number")
+        };
         sessionStorage.setItem(DRAFT_KEY, JSON.stringify(saved));
         setDraft(saved);
       } else {
@@ -583,7 +637,7 @@ export default function App() {
         });
       }
     }, 220);
-  }, [pickedOptIdx, answers, activeApp, lang, qIdx, realAge, en, submitAssessment]);
+  }, [pickedOptIdx, answers, activeApp, lang, qIdx, realAge, en, submitAssessment, sessionQs, quizDepth]);
 
   useEffect(() => {
     if (tab !== "explore" || phase !== "quiz") return;
@@ -596,15 +650,15 @@ export default function App() {
       }
       const idx = ["1", "2", "3", "4"].indexOf(e.key);
       if (idx >= 0) {
-        const qs = APPS[activeApp][lang].qs;
-        const curQ = qIdx === qs.length - 1 ? (buildAdaptiveProbe(activeApp, answers, lang) || qs[qIdx]) : qs[qIdx];
+        const activeQs = sessionQs.length ? sessionQs : APPS[activeApp][lang].qs.slice(0, quizDepth);
+        const curQ = qIdx === activeQs.length - 1 ? (buildAdaptiveProbe(activeApp, answers, lang) || activeQs[qIdx]) : activeQs[qIdx];
         const opt = curQ?.opts[idx];
         if (opt) handlePickOption(opt, idx);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tab, phase, activeApp, lang, qIdx, handlePickOption, stepBackQuiz]);
+  }, [tab, phase, activeApp, lang, qIdx, answers, sessionQs, quizDepth, handlePickOption, stepBackQuiz]);
 
   function handleFileChange(e) {
     const file = e.target.files?.[0];
@@ -897,7 +951,7 @@ export default function App() {
             {phase === "showcase" && draft && (
               <div className="card-soft row-between">
                 <span className="t-sm ink-strong">
-                  {t.draftResume(APPS[draft.appKey]?.name || draft.appKey, (draft.qIdx || 0) + 1, APPS[draft.appKey]?.[lang]?.qs?.length || 6)}
+                  {t.draftResume(APPS[draft.appKey]?.name || draft.appKey, (draft.qIdx || 0) + 1, draft.depth || 6)}
                 </span>
                 <div className="btn-row">
                   <GlassButton size="sm" material="tinted" className="bg-[#0088FF] text-white" onClick={resumeDraft}>
@@ -958,9 +1012,22 @@ export default function App() {
                       >
                         {heroInfo[lang].cta}
                       </GlassActionButton>
-                      <span className="text-xs font-medium text-[var(--i-label2)]">
-                        {en ? heroInfo.metaEn : heroInfo.metaVi}
-                      </span>
+                      {activeApp !== "firstglance" ? (
+                        <GlassTabs
+                          aria-label="Quiz depth"
+                          size="sm"
+                          value={String(quizDepth)}
+                          onValueChange={(v) => setQuizDepth(Number(v))}
+                          options={[
+                            { value: "6", label: en ? "Quick · 6Q" : "Nhanh · 6 câu" },
+                            { value: "12", label: en ? "Deep HD · 12Q" : "Đào sâu · 12 câu" }
+                          ]}
+                        />
+                      ) : (
+                        <span className="text-xs font-medium text-[var(--i-label2)]">
+                          {en ? heroInfo.metaEn : heroInfo.metaVi}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -1017,11 +1084,27 @@ export default function App() {
                     })}
                   </div>
 
-                  <span className="hidden md:block text-xs text-[var(--i-label2)]">
-                    {en ? "Free 50% preview · Unlock hidden report anytime" : "Xem trước 50% miễn phí · Mở khóa phần ẩn bất kỳ lúc nào"}
-                  </span>
+                  <a
+                    href="#curiosity-vault"
+                    className="hidden md:inline-flex items-center gap-2 text-xs font-semibold text-[#0088FF] hover:underline"
+                  >
+                    {en ? "Explore 102+ Curiosity Cards ↓" : "Khám phá Kho 102+ Thẻ Tâm Lý ↓"}
+                  </a>
                 </div>
               </section>
+            )}
+
+            {/* 1.5 ENDLESS CURIOSITY VAULT & 1-SEC INSTINCT DECK (HIGH-RETENTION PLAYGROUND) */}
+            {phase === "showcase" && (
+              <CuriosityVault
+                lang={lang}
+                dark={dark}
+                isPro={isPro}
+                vaultState={vaultState}
+                onVaultChange={setVaultState}
+                onOpenPaywall={openPaywall}
+                onShowToast={(msg) => toast.success(msg)}
+              />
             )}
 
             {/* 2. SETUP STAGE (MindAge WebGL2 Slider / FirstGlance Biometric Scan) */}
@@ -1152,11 +1235,20 @@ export default function App() {
                           </div>
                         )}
 
-                        <div className="grid gap-2 pt-2">
+                        <div className="grid gap-2.5 sm:grid-cols-2 pt-2">
                           {appCopy.samples.map((s) => (
-                            <button key={s.id} type="button" className="zen-opt !py-3.5 text-sm" onClick={() => runSamplePhoto(s)}>
-                              <span>{s.name}</span>
-                              <span className="font-mono-num text-xs font-semibold text-[#0088FF]">0.3s →</span>
+                            <button key={s.id} type="button" className="sample-card-visual group" onClick={() => runSamplePhoto(s)}>
+                              {s.art && (
+                                <img src={s.art} alt="" className="sample-thumb" loading="lazy" decoding="async" />
+                              )}
+                              <div className="grid gap-0.5 text-left min-w-0">
+                                <span className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#0088FF]">
+                                  {s.tag} · 0.3s
+                                </span>
+                                <span className="text-[13px] font-semibold leading-snug line-clamp-2 group-hover:text-[#0088FF] transition-colors">
+                                  {s.name}
+                                </span>
+                              </div>
                             </button>
                           ))}
                         </div>
@@ -1170,13 +1262,20 @@ export default function App() {
             )}
 
             {/* 3. ZEN SINGLE-FOCUS QUIZ STAGE (NO NOISE, PURE FLOW) */}
-            {phase === "quiz" && (
+            {phase === "quiz" && (() => {
+              const activeQs = sessionQs.length ? sessionQs : appCopy.qs.slice(0, quizDepth);
+              const isLastStep = qIdx === activeQs.length - 1;
+              const adaptiveQ = isLastStep ? buildAdaptiveProbe(activeApp, answers, lang) : null;
+              const curQ = adaptiveQ || activeQs[qIdx] || appCopy.qs[0];
+              const liveTelemetry = answers.length >= 2 ? analyzeQuizBehavior(activeApp, answers, timingsRef.current, lang) : null;
+
+              return (
               <div className="studio-narrow">
                 <div className="zen-stage">
                   <div className="grid gap-4">
                     <div className="flex items-center justify-between gap-3">
                       <span className="font-mono-num text-xs font-semibold text-[var(--i-label2)]">
-                        {appDef.name} · {qIdx + 1} / {appCopy.qs.length}
+                        {appDef.name} · {qIdx + 1} / {activeQs.length}
                       </span>
                       <div className="flex items-center gap-3">
                         {activeApp === "mindmirror" && (
@@ -1196,50 +1295,42 @@ export default function App() {
                     <div className="zen-progress">
                       <div
                         className="zen-progress-bar"
-                        style={{ width: `${Math.round(((qIdx + 1) / appCopy.qs.length) * 100)}%` }}
+                        style={{ width: `${Math.round(((qIdx + 1) / activeQs.length) * 100)}%` }}
                       />
                     </div>
                   </div>
 
-                  {(() => {
-                    const isLastStep = qIdx === appCopy.qs.length - 1;
-                    const adaptiveQ = isLastStep ? buildAdaptiveProbe(activeApp, answers, lang) : null;
-                    const curQ = adaptiveQ || appCopy.qs[qIdx];
-                    const liveTelemetry = answers.length >= 2 ? analyzeQuizBehavior(activeApp, answers, timingsRef.current, lang) : null;
-                    return (
-                      <div className="zen-q-wrap" key={`q-${activeApp}-${qIdx}`}>
-                        {adaptiveQ?.adaptiveTag && (
-                          <span className="badge badge-blue">
-                            <span className="dot" />
-                            {adaptiveQ.adaptiveTag}
-                          </span>
-                        )}
-                        <h2 className="zen-q-title">{curQ.q}</h2>
-                        <div className="grid gap-3">
-                          {curQ.opts.map((opt, idx) => (
-                            <button
-                              key={idx}
-                              type="button"
-                              className={`zen-opt ${pickedOptIdx === idx ? "picked" : ""}`}
-                              role="radio"
-                              aria-checked={pickedOptIdx === idx}
-                              onClick={() => handlePickOption(opt, idx)}
-                            >
-                              <div className="flex items-center gap-3.5">
-                                <span className="zen-key">{idx + 1}</span>
-                                <span>{opt.t}</span>
-                              </div>
-                            </button>
-                          ))}
-                        </div>
-                        {liveTelemetry && (
-                          <p className="font-mono-num text-[12px] text-[var(--i-label2)]">
-                            {liveTelemetry.peerNote}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })()}
+                  <div className="zen-q-wrap" key={`q-${activeApp}-${qIdx}`}>
+                    {adaptiveQ?.adaptiveTag && (
+                      <span className="badge badge-blue">
+                        <span className="dot" />
+                        {adaptiveQ.adaptiveTag}
+                      </span>
+                    )}
+                    <h2 className="zen-q-title">{curQ.q}</h2>
+                    <div className="grid gap-3">
+                      {curQ.opts.map((opt, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          className={`zen-opt ${pickedOptIdx === idx ? "picked" : ""}`}
+                          role="radio"
+                          aria-checked={pickedOptIdx === idx}
+                          onClick={() => handlePickOption(opt, idx)}
+                        >
+                          <div className="flex items-center gap-3.5">
+                            <span className="zen-key">{idx + 1}</span>
+                            <span>{opt.t}</span>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                    {liveTelemetry && (
+                      <p className="font-mono-num text-[12px] text-[var(--i-label2)]">
+                        {liveTelemetry.peerNote}
+                      </p>
+                    )}
+                  </div>
 
                   <div className="flex items-center justify-between gap-3 pt-2 text-xs text-[var(--i-label2)]">
                     <div>
@@ -1273,7 +1364,8 @@ export default function App() {
                   </div>
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {/* 4. REVEAL CEREMONY */}
             {phase === "ceremony" && (
@@ -1853,6 +1945,7 @@ export default function App() {
                 history={history}
                 synthesis={synthesis}
                 daily={daily}
+                vaultState={vaultState}
                 onDailyUpdated={setDaily}
                 onStartApp={startExperience}
                 onShowToast={(msg) => toast.success(msg)}
