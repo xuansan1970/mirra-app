@@ -4,7 +4,6 @@ import { APPS, UI } from "./data/appsData";
 import { analyzeElementPixels, downloadStoryPng } from "./lib/storyExport";
 import {
   GlassActionButton,
-  GlassBadge,
   GlassButton,
   GlassButtonGroup,
   GlassButtonGroupItem,
@@ -23,92 +22,126 @@ import {
   BrandIcon,
   CameraIcon,
   CheckIcon,
+  CloseIcon,
   CopyIcon,
   DownloadIcon,
   LockIcon,
   MoonIcon,
   ShareIcon,
-  SparkIcon,
   SunIcon,
   UploadIcon
 } from "./components/Icons";
-import { BellCurveChart, BentoGrid, MindAgeBars, QuadrantChart } from "./components/Visuals";
-import {
-  FirstGlanceHUD,
-  MindAgeOrbits,
-  MindMirrorWeb,
-  PolarityOrb,
-  ScanCeremony
-} from "./components/KineticArtwork";
-import { LiquidPillBackdrop } from "./components/LiquidBackdrop";
+import { BellCurveChart, MindAgeBars, QuadrantChart } from "./components/Visuals";
+import { FirstGlanceHUD, ScanCeremony } from "./components/KineticArtwork";
+import { AmbientAurora } from "./components/LiquidBackdrop";
 import { PaywallSheet } from "./components/PaywallSheet";
 import { PairView } from "./components/PairView";
 
 const APP_ORDER = ["polarity", "mindmirror", "firstglance", "mindage"];
 
-const GALLERY_CARDS = {
+const HERO_SHOWCASE = {
   polarity: {
+    code: "01",
+    watermark: "68",
     previewNum: 68,
     previewSuffix: "%",
-    previewSubVi: "Nam tính · Nữ tính",
-    previewSubEn: "Structure · Intuition",
+    metaVi: "6 tình huống · 30 giây",
+    metaEn: "6 scenarios · 30 sec",
+    cardTagVi: "Cấu trúc · Trực giác",
+    cardTagEn: "Structure · Intuition",
+    cardSubVi: "Bản năng ẩn lộ diện khi bị dồn ép",
+    cardSubEn: "Hidden drive revealed under pressure",
     vi: {
-      eyebrow: "30 giây · Bản năng ẩn",
-      title: "Bên trong bạn thiên Nam tính hay Nữ tính?",
-      hook: "Bạn nghĩ mình lý trí — cho tới khi áp lực lật ngược bản năng thật chỉ trong 1 câu nói."
+      pre: "Bên trong bạn thiên ",
+      em: "Nam tính",
+      post: " hay Nữ tính?",
+      lead: "6 tình huống đời thực đo bản năng gốc — và chỉ ra khoảnh khắc áp lực làm đảo chiều con người bạn.",
+      cta: "Bắt đầu đo Polarity"
     },
     en: {
-      eyebrow: "30 sec · Hidden polarity",
-      title: "Is your core drive Masculine or Feminine?",
-      hook: "Most people guess wrong — until sudden stress flips the hidden side they conceal."
+      pre: "Is your core drive ",
+      em: "Masculine",
+      post: " or Feminine?",
+      lead: "6 real-life scenarios mapping your baseline instinct — and the exact moment stress flips it.",
+      cta: "Start Polarity"
     }
   },
   mindmirror: {
+    code: "02",
+    watermark: "86",
     previewNum: 86,
     previewSuffix: "%",
-    previewSubVi: "Gần nhất: Einstein",
-    previewSubEn: "Closest: Einstein",
+    metaVi: "Phản xạ 0.1s · 4 Thiên tài",
+    metaEn: "0.1s reflex · 4 Geniuses",
+    cardTagVi: "Gần nhất: Albert Einstein",
+    cardTagEn: "Closest: Albert Einstein",
+    cardSubVi: "Định vị tốc độ tư duy trên đường cong chuẩn",
+    cardSubEn: "Live reflex speed plotted on the genius curve",
     vi: {
-      eyebrow: "Phản xạ 0.1s · Thiên tài",
-      title: "Não bộ bạn giống Einstein hay Edison?",
-      hook: "Đo tốc độ phản xạ trực tiếp và lộ đúng 1 điểm nghẽn kìm ý tưởng lớn của bạn."
+      pre: "Não bộ bạn giống ",
+      em: "Einstein",
+      post: " hay Edison?",
+      lead: "Đo phản xạ quyết định trực tiếp để gọi tên đúng 1 điểm nghẽn đang kìm ý tưởng lớn của bạn.",
+      cta: "Đo phản xạ MindMirror"
     },
     en: {
-      eyebrow: "Live 0.1s reflex · Genius",
-      title: "Are you wired like Einstein or Edison?",
-      hook: "Benchmark raw reflex speed and expose the 1 habit slowing breakout scale."
+      pre: "Are you wired like ",
+      em: "Einstein",
+      post: " or Edison?",
+      lead: "Timed decision reflexes pinpointing the single weekly habit separating ideas from scale.",
+      cta: "Start MindMirror"
     }
   },
   firstglance: {
+    code: "03",
+    watermark: "84",
     previewNum: 84,
     previewSuffix: "/100",
-    previewSubVi: "Điểm tin cậy 0,3 giây",
-    previewSubEn: "0.3s Trust Score",
+    metaVi: "Quét 0,3 giây · Không lưu ảnh",
+    metaEn: "0.3s scan · Private on-device",
+    cardTagVi: "Ấn tượng 300ms đầu tiên",
+    cardTagEn: "First 300ms impression",
+    cardSubVi: "Phát hiện 2 lỗi ánh sáng làm tụt điểm tin cậy",
+    cardSubEn: "Pinpoints 2 lighting cues lowering trust",
     vi: {
-      eyebrow: "Quét ảnh 0,3 giây · AI Vision",
-      title: "Người lạ chấm bạn bao nhiêu điểm từ cái nhìn đầu?",
-      hook: "Đa số ảnh đại diện mất oan 14 điểm độ tin cậy vì 2 tín hiệu ánh sáng vô thức."
+      pre: "Người lạ chấm bạn bao nhiêu trong ",
+      em: "0,3 giây",
+      post: "?",
+      lead: "Quét ánh sáng, độ đối xứng và thiện cảm từ ảnh chân dung hoặc camera trực tiếp ngay trên máy.",
+      cta: "Quét ảnh FirstGlance"
     },
     en: {
-      eyebrow: "0.3s photo scan · Vision",
-      title: "How do strangers score you in 0.3 seconds?",
-      hook: "Most portraits quietly lose 14 trust points from 2 fixable lighting cues."
+      pre: "How do strangers read you in ",
+      em: "0.3 seconds",
+      post: "?",
+      lead: "Instant lighting, symmetry, and first-sight trust audit from your portrait or live camera.",
+      cta: "Open FirstGlance"
     }
   },
   mindage: {
+    code: "04",
+    watermark: "34",
     previewNum: 34,
     previewSuffix: "",
-    previewSubVi: "Tuổi tâm hồn · +8 năm",
-    previewSubEn: "Mental Age · +8 yrs",
+    metaVi: "3 Mốc tuổi thật",
+    metaEn: "3-Age gap",
+    cardTagVi: "Sinh học · Cảm xúc · Tài chính",
+    cardTagEn: "Biological · Emotional · Financial",
+    cardSubVi: "Lý giải vì sao bạn hay lệch nhịp với người cùng tuổi",
+    cardSubEn: "Explains why same-age peers feel out of sync",
     vi: {
-      eyebrow: "3 mốc tuổi thật",
-      title: "Tuổi tâm hồn bạn đang già hay trẻ hơn giấy tờ?",
-      hook: "Đối chiếu Sinh học · Cảm xúc · Tài chính để chỉ đúng điểm mù tình cảm & tiền bạc."
+      pre: "Tuổi tâm hồn bạn đang ",
+      em: "già",
+      post: " hay trẻ hơn giấy tờ?",
+      lead: "Đối chiếu tuổi Sinh học, Cảm xúc và Tài chính để lộ diện điểm mù lặp lại trong tình cảm & tiền bạc.",
+      cta: "Đo tuổi MindAge"
     },
     en: {
-      eyebrow: "3-age gap audit",
-      title: "Is your mental age older or younger than your ID?",
-      hook: "Compare Biological, Emotional & Financial ages to reveal your repeating blindspot."
+      pre: "Is your mental age ",
+      em: "older",
+      post: " or younger than your ID?",
+      lead: "Compare Biological, Emotional & Financial maturity to uncover your repeating blindspot.",
+      cta: "Start MindAge"
     }
   }
 };
@@ -119,92 +152,92 @@ function parseHeroParts(heroNum = "") {
   return { num: parseInt(m[1], 10), rest: m[2] || "" };
 }
 
-function getVaultTeasers(appKey, lang) {
+function getSealedPreviews(appKey, lang) {
   const en = lang === "en";
   if (appKey === "polarity") {
     return [
       {
-        lbl: en ? "01 · HIDDEN FLIP UNDER PRESSURE" : "01 · PHẢN XẠ LẬT NGƯỢC KHI BỊ DỒN ÉP",
-        pre: en ? "When cornered, your mind silently shuts down " : "Khi bị dồn vào chân tường, bạn vô thức đóng khoá ",
-        bar: 88,
-        post: en ? " — pushing away the exact people trying to help." : " — khiến người thương cảm giác bị đẩy ra ngoài."
+        tag: en ? "01 · Under Pressure" : "01 · Khi bị dồn ép",
+        pre: en ? "Your intuitive half silently locks shut, forcing you into " : "Phần trực giác của bạn tự động đóng khoá, đẩy bạn sang chế độ ",
+        hidden: en ? "solo over-control and emotional withdrawal" : "tự gánh một mình và đẩy người thương ra xa",
+        post: "."
       },
       {
-        lbl: en ? "02 · ENERGY MAGNET VS DRAIN" : "02 · KIỂU NGƯỜI HÚT BẠN VS RÚT CẠN PIN",
-        pre: en ? "You lose 60% of focus around " : "Bạn mất hơn 60% năng lượng khi gặp kiểu người ",
-        bar: 76,
-        post: en ? " and thrive fastest with opposite warmth." : " nhưng lại bùng nổ khi đi cùng người ngược cực."
+        tag: en ? "02 · Magnetism" : "02 · Lực hút & Cạn pin",
+        pre: en ? "You lose 60% of focus around " : "Bạn mất hơn 60% năng lượng trước kiểu người ",
+        hidden: en ? "indirect passive communicators" : "nói bóng gió, mập mờ cảm xúc",
+        post: "."
       },
       {
-        lbl: en ? "03 · 7-DAY RESET RULE" : "03 · ĐÚNG 1 QUY TẮC GỠ TRONG 7 NGÀY",
-        pre: en ? "Before reacting in heated talks, apply the " : "Trước khi chốt bất kỳ chuyện gì lúc căng thẳng, dùng luật ",
-        bar: 62,
-        post: en ? " reset + 2 weekly Do / Don't rules." : " + bảng Nên làm / Tránh ngay dành riêng cho bạn."
+        tag: en ? "03 · 7-Day Reset" : "03 · Quy tắc gỡ 7 ngày",
+        pre: en ? "Two concrete Do / Don't rituals tailored to " : "Bảng Nên làm / Tránh ngay dành riêng để giữ ",
+        hidden: en ? "restore clarity in heated talks" : "thế cân bằng khi xảy ra xung đột",
+        post: "."
       }
     ];
   }
   if (appKey === "mindmirror") {
     return [
       {
-        lbl: en ? "01 · THE 1 MISSING LEVER" : "01 · ĐÚNG 1 MẮT XÍCH BẠN ĐANG THIẾU",
-        pre: en ? "Your biggest silent leak every week is " : "Lỗ hổng lớn nhất đang kìm ý tưởng của bạn là thói quen ",
-        bar: 94,
-        post: en ? " right before market launch." : " ngay trước bước chốt ra tiền thật."
+        tag: en ? "01 · Missing Lever" : "01 · Đúng 1 mắt xích thiếu",
+        pre: en ? "The quiet habit capping your breakout results is " : "Thói quen lặp lại mỗi tuần đang kìm ý tưởng lớn của bạn là ",
+        hidden: en ? "polishing models before real user proof" : "chờ mô hình hoàn hảo trước khi thử thị trường",
+        post: "."
       },
       {
-        lbl: en ? "02 · YOUR IDEAL CO-FOUNDER" : "02 · MẢNH GHÉP CỘNG SỰ NHÂN ĐÔI TỐC ĐỘ",
-        pre: en ? "Pairing your brain with a " : "Nếu ghép tư duy bạn với một cộng sự thiên về ",
-        bar: 74,
-        post: en ? " doubles execution speed in 30 days." : " tốc độ chuyển hoá ý tưởng sẽ tăng gấp đôi."
+        tag: en ? "02 · Co-founder Fit" : "02 · Mảnh ghép cộng sự",
+        pre: en ? "Doubling execution speed requires pairing with " : "Để nhân đôi tốc độ ra tiền, bạn cần ghép với người mạnh về ",
+        hidden: en ? "relentless distribution and daily sales cadence" : "phân phối nội dung và chốt đơn tốc độ cao",
+        post: "."
       },
       {
-        lbl: en ? "03 · BREAKOUT PROTOCOL" : "03 · HÀNH ĐỘNG ĐỘT PHÁ TUẦN NÀY",
-        pre: en ? "Cut 2 distracting habits and lock the " : "Cắt bỏ 2 thói quen gây loãng và khoá đúng nguyên tắc ",
-        bar: 66,
-        post: en ? " cadence used by breakout builders." : " trong bảng Nên làm / Tránh ngay."
+        tag: en ? "03 · Weekly Cadence" : "03 · Bảng hành động tuần",
+        pre: en ? "Cut 2 energy leaks and lock " : "Cắt bỏ 2 nhánh gây loãng và khoá đúng ",
+        hidden: en ? "one measurable conversion metric every Sunday" : "1 chỉ số chuyển đổi tạo dòng tiền mỗi tuần",
+        post: "."
       }
     ];
   }
   if (appKey === "firstglance") {
     return [
       {
-        lbl: en ? "01 · SUBCONSCIOUS TRUST DRAG" : "01 · TÍN HIỆU VÔ THỨC KÉO TỤT ĐIỂM",
-        pre: en ? "Strangers read a hidden signal of " : "Trong 300ms đầu, não người lạ đọc thấy tín hiệu ",
-        bar: 86,
-        post: en ? " around eye contrast and shoulder framing." : " ở vùng tương phản mắt và tỷ lệ khung vai."
+        tag: en ? "01 · Subconscious Cue" : "01 · Tín hiệu vô thức 0,3s",
+        pre: en ? "Strangers subtly read guardedness around " : "Trong 300ms đầu, người lạ âm thầm đọc ra sự dè chừng ở ",
+        hidden: en ? "eye shadow contrast and tight shoulder framing" : "vùng bóng dưới mắt và khung vai bị cắt sát",
+        post: "."
       },
       {
-        lbl: en ? "02 · 10-SECOND +14 PT FIX" : "02 · 2 CHỈNH SỬA 10 GIÂY TĂNG +14 ĐIỂM",
-        pre: en ? "Adjusting facial exposure by " : "Chỉ cần tinh chỉnh ánh sáng góc ",
-        bar: 60,
-        post: en ? " instantly lifts perceived trust & authority." : " sẽ kéo điểm tin cậy và uy tín bật tăng rõ rệt."
+        tag: en ? "02 · 10-Second +14pt Fix" : "02 · Chỉnh 10 giây tăng +14 điểm",
+        pre: en ? "Two quick exposure & angle tweaks lift trust by " : "Chỉ 2 chỉnh sửa ánh sáng & bố cục kéo điểm tin cậy tăng ",
+        hidden: en ? "up to +14 points immediately" : "thêm tới +14 điểm ngay lập tức",
+        post: "."
       },
       {
-        lbl: en ? "03 · BEST CHANNEL FIT" : "03 · ẢNH NÀY HỢP KÊNH NÀO NHẤT",
-        pre: en ? "Strongest conversion edge on " : "Bức ảnh này đang vượt trội +16% khi dùng cho ",
-        bar: 80,
-        post: en ? " + Do / Don't checklist for your next shoot." : " kèm 4 nguyên tắc chụp ảnh ăn điểm ngay giây đầu."
+        tag: en ? "03 · Best Channel" : "03 · Kênh phát huy mạnh nhất",
+        pre: en ? "Your strongest advantage right now is on " : "Bức ảnh này vượt trội +16% khi đặt làm ảnh đại diện cho ",
+        hidden: en ? "LinkedIn & high-trust business profiles" : "LinkedIn, hồ sơ công việc và gặp đối tác",
+        post: "."
       }
     ];
   }
   return [
     {
-      lbl: en ? "01 · YOUR REPEATING BLINDSPOT" : "01 · ĐIỂM MÙ LẶP ĐI LẶP LẠI",
-      pre: en ? "In love and money, silence triggers " : "Trong tình cảm và tiền bạc, sự mập mờ kích hoạt ",
-      bar: 90,
-      post: en ? " — repeating the exact same friction every year." : " — khiến cùng 1 kịch bản khó xử cứ quay lại."
+      tag: en ? "01 · Repeating Blindspot" : "01 · Điểm mù lặp lại",
+      pre: en ? "Ambiguous silence quietly pushes you into " : "Sự im lặng mập mờ âm thầm đẩy bạn vào phản xạ ",
+      hidden: en ? "carrying unspoken standards completely solo" : "tự gánh kỳ vọng một mình rồi bất ngờ rút lui",
+      post: "."
     },
     {
-      lbl: en ? "02 · HIDDEN MONEY LEAK" : "02 · PHẢN XẠ RÒ RỈ TIỀN KHI MỆT",
-      pre: en ? "Under emotional fatigue, you default to " : "Lúc mệt cảm xúc, bạn hay vô thức ",
-      bar: 76,
-      post: en ? " costing clarity on big decisions." : " làm lệch kế hoạch tài chính dài hạn."
+      tag: en ? "02 · Money Reflex" : "02 · Phản xạ tiền bạc khi mệt",
+      pre: en ? "Under emotional fatigue, cash leaks through " : "Lúc mệt cảm xúc, tiền bạc dễ rò rỉ vì ",
+      hidden: en ? "comfort spending or fear-driven hesitation" : "mua thưởng bốc đồng hoặc do dự bỏ lỡ cơ hội",
+      post: "."
     },
     {
-      lbl: en ? "03 · BOUNDARY RESET PLAYBOOK" : "03 · BẢNG NÊN LÀM / TRÁNH NGAY TUẦN NÀY",
-      pre: en ? "Use the 1-sentence " : "Áp dụng quy tắc dừng ",
-      bar: 62,
-      post: en ? " rule to stop carrying unspoken weight solo." : " để bỏ bớt gánh nặng vô hình từ người khác."
+      tag: en ? "03 · Boundary Playbook" : "03 · Bảng Nên làm / Tránh ngay",
+      pre: en ? "Apply one clear rule to protect " : "Áp dụng đúng 1 nguyên tắc rõ ranh giới để giữ ",
+      hidden: en ? "emotional calm and financial discipline" : "bình tĩnh cảm xúc và kỷ luật tài chính",
+      post: "."
     }
   ];
 }
@@ -221,8 +254,8 @@ export default function App() {
   const [history, setHistory] = useState([]);
   const [bootError, setBootError] = useState("");
 
-  // gallery | setup | quiz | ceremony | result | quota
-  const [phase, setPhase] = useState("gallery");
+  // showcase | setup | quiz | ceremony | result | quota
+  const [phase, setPhase] = useState("showcase");
   const [qIdx, setQIdx] = useState(0);
   const [answers, setAnswers] = useState([]);
   const [pickedOptIdx, setPickedOptIdx] = useState(-1);
@@ -233,12 +266,9 @@ export default function App() {
   const timingsRef = useRef([]);
   const queuedPayloadRef = useRef(null);
 
-  // Live morphing states during quiz
   const [liveMp, setLiveMp] = useState(54);
-  const [liveGenius, setLiveGenius] = useState({ einstein: 64, edison: 64, davinci: 64, tesla: 64 });
   const [liveMentalAge, setLiveMentalAge] = useState(26);
 
-  // FirstGlance camera & preview
   const [photoPreview, setPhotoPreview] = useState("");
   const [enhanceBoost, setEnhanceBoost] = useState(0);
   const [camActive, setCamActive] = useState(false);
@@ -247,22 +277,18 @@ export default function App() {
   const streamRef = useRef(null);
   const fileInputRef = useRef(null);
 
-  // Result state
   const [assessment, setAssessment] = useState(null);
   const [stressed, setStressed] = useState(false);
   const [selectedGenius, setSelectedGenius] = useState("");
   const [copiedId, setCopiedId] = useState("");
 
-  // Paywall sheet
   const [paywall, setPaywall] = useState({ open: false, productKey: "polarity_main", scopeKey: "polarity_main" });
 
-  // Pair state
   const [initialPairCode, setInitialPairCode] = useState("");
   const [initialPairToken, setInitialPairToken] = useState("");
   const [pairPendingId, setPairPendingId] = useState("");
   const [pairRefresh, setPairRefresh] = useState(0);
 
-  // Profile form
   const [emailInput, setEmailInput] = useState("");
   const [nameInput, setNameInput] = useState("");
 
@@ -270,10 +296,7 @@ export default function App() {
   const en = lang === "en";
   const appDef = APPS[activeApp];
   const appCopy = appDef[lang];
-
-  const notify = useCallback((msg, opts = {}) => {
-    toast(msg, opts);
-  }, []);
+  const heroInfo = HERO_SHOWCASE[activeApp];
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -328,7 +351,7 @@ export default function App() {
     return () => clearInterval(id);
   }, [phase, activeApp, qIdx]);
 
-  function launchApp(key) {
+  function startExperience(key = activeApp) {
     stopCamera();
     setActiveApp(key);
     setQIdx(0);
@@ -339,7 +362,6 @@ export default function App() {
     setCamError("");
     setPhotoPreview("");
     setLiveMp(54);
-    setLiveGenius({ einstein: 64, edison: 64, davinci: 64, tesla: 64 });
     setLiveMentalAge(realAge);
     timingsRef.current = [];
     qStartRef.current = Date.now();
@@ -351,7 +373,7 @@ export default function App() {
   const submitAssessment = useCallback(async (payload) => {
     queuedPayloadRef.current = payload;
     setPhase("ceremony");
-    const minWait = new Promise((r) => setTimeout(r, 1850));
+    const minWait = new Promise((r) => setTimeout(r, 1700));
     try {
       const [resp] = await Promise.all([api.assess(payload), minWait]);
       if (resp.status === 402) {
@@ -368,10 +390,10 @@ export default function App() {
       queuedPayloadRef.current = null;
       setPhase("result");
     } catch (err) {
-      setPhase("gallery");
-      notify(err.message || (en ? "Connection error. Please retry." : "Lỗi kết nối. Thử lại nhé."));
+      setPhase("showcase");
+      toast(err.message || (en ? "Connection error. Please retry." : "Lỗi kết nối. Thử lại nhé."));
     }
-  }, [en, notify]);
+  }, [en]);
 
   const handlePickOption = useCallback((opt, idx) => {
     if (pickedOptIdx >= 0) return;
@@ -384,35 +406,21 @@ export default function App() {
     if (activeApp === "polarity") {
       const mSum = nextAnswers.reduce((s, a) => s + (a.m || 12), 0);
       const fSum = nextAnswers.reduce((s, a) => s + (a.f || 12), 0);
-      const mp = Math.max(16, Math.min(86, Math.round((mSum / Math.max(1, mSum + fSum)) * 100)));
-      setLiveMp(mp);
+      setLiveMp(Math.max(16, Math.min(86, Math.round((mSum / Math.max(1, mSum + fSum)) * 100))));
       setMicroFlash(
         opt.m > opt.f
-          ? (en ? `+${opt.m} Structure · Crisp Direction` : `+${opt.m} Cấu trúc · Trục lý trí nổi bật`)
+          ? (en ? "Structure leaning stronger" : "Nghiêng về Cấu trúc")
           : opt.f > opt.m
-            ? (en ? `+${opt.f} Intuition · High Resonance` : `+${opt.f} Trực giác · Bắt sóng cực nhanh`)
-            : (en ? "Dual-Axis Balance · Rare Pivot" : "Cân bằng 2 cực · Chuyển mạch linh hoạt")
+            ? (en ? "Intuition signal rising" : "Tín hiệu Trực giác nổi bật")
+            : (en ? "Balanced dual response" : "Nhịp cân bằng hai cực")
       );
     } else if (activeApp === "mindmirror") {
-      const totals = { einstein: 40, edison: 40, davinci: 40, tesla: 40 };
-      nextAnswers.forEach((a) => {
-        Object.keys(totals).forEach((k) => { totals[k] += Math.round(((a.s?.[k] || 12) / 28) * 11); });
-      });
-      setLiveGenius(totals);
       const sec = (elapsed / 1000).toFixed(1);
-      setMicroFlash(
-        elapsed < 2200
-          ? (en ? `${sec}s reflex · Faster than 82% of users` : `Phản xạ ${sec}s · Nhanh hơn 82% người chơi`)
-          : (en ? `${sec}s deep scan · Pattern locked` : `Phản xạ ${sec}s · Phân tích sâu chính xác`)
-      );
+      setMicroFlash(en ? `${sec}s reflex logged` : `Ghi nhận phản xạ ${sec} giây`);
     } else if (activeApp === "mindage") {
       const dSum = nextAnswers.reduce((s, a) => s + (a.d || 5), 0);
       setLiveMentalAge(Math.max(16, Math.min(72, Math.round(realAge + dSum * 0.45))));
-      setMicroFlash(
-        opt.d > 0
-          ? (en ? `Emotional maturity +${opt.d}` : `Độ chín cảm xúc +${opt.d}`)
-          : (en ? `Youthful emotional radar ${opt.d}` : `Nhịp cảm xúc trẻ ${opt.d}`)
-      );
+      setMicroFlash(en ? "Emotional age calibrated" : "Đang hiệu chỉnh tuổi cảm xúc");
     }
 
     const qs = APPS[activeApp][lang].qs;
@@ -433,7 +441,7 @@ export default function App() {
           real_age: activeApp === "mindage" ? realAge : null
         });
       }
-    }, 260);
+    }, 220);
   }, [pickedOptIdx, answers, activeApp, lang, qIdx, realAge, en, submitAssessment]);
 
   useEffect(() => {
@@ -470,7 +478,7 @@ export default function App() {
   async function startCamera() {
     setCamError("");
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCamError(en ? "Camera unavailable. Upload a photo or pick a lighting preset." : "Trình duyệt chưa mở Camera. Chọn ảnh từ máy hoặc bấm 1 bối cảnh mẫu.");
+      setCamError(en ? "Camera unavailable. Upload a photo or choose a lighting sample." : "Trình duyệt chưa mở Camera. Chọn ảnh từ máy hoặc 1 bối cảnh mẫu.");
       return;
     }
     try {
@@ -484,7 +492,7 @@ export default function App() {
         }
       }, 60);
     } catch {
-      setCamError(en ? "Camera permission denied. Upload a photo or try a sample preset." : "Chưa cấp quyền Camera. Chọn ảnh từ máy hoặc bấm 1 bối cảnh mẫu.");
+      setCamError(en ? "Camera permission denied. Upload a photo or try a sample preset." : "Chưa cấp quyền Camera. Chọn ảnh từ máy hoặc 1 bối cảnh mẫu.");
     }
   }
 
@@ -513,7 +521,7 @@ export default function App() {
   async function handleOrderUnlocked(res, scopeKey) {
     if (res.user) setUser(res.user);
     if (res.history) setHistory(res.history);
-    toast.success(en ? "Seal broken! 100% hidden report unlocked." : "Đã phá niêm phong! Mở khoá 100% hồ sơ ẩn.");
+    toast.success(en ? "Unlocked! Full hidden report is open." : "Đã mở khoá 100% phần ẩn.");
 
     if (phase === "quota" && queuedPayloadRef.current && scopeKey === "pro_unlimited") {
       submitAssessment(queuedPayloadRef.current);
@@ -524,7 +532,7 @@ export default function App() {
         const fresh = await api.getAssessment(assessment.id);
         setAssessment(fresh.assessment);
       } catch {
-        // already updated
+        // already synced
       }
     }
     if (tab === "match") setPairRefresh((n) => n + 1);
@@ -555,7 +563,7 @@ export default function App() {
     const commitTimer = setTimeout(() => {
       if (!cancelled) api.deleteAssessment(asm.id).catch(() => {});
     }, 5000);
-    toast(en ? "Removed from archive" : "Đã xoá khỏi lịch sử", {
+    toast(en ? "Removed from history" : "Đã xoá khỏi lịch sử", {
       action: {
         label: t.undo,
         onAction: () => {
@@ -575,7 +583,7 @@ export default function App() {
     });
     setUser(res.user);
     await loadSession();
-    toast.success(en ? "Synced & purchases restored" : "Đã đồng bộ & khôi phục gói đã mua");
+    toast.success(en ? "Saved & purchases restored" : "Đã lưu & khôi phục gói đã mua");
   }
 
   const freeQuota = user?.free_quota ?? capabilities.free_quota ?? 2;
@@ -591,38 +599,27 @@ export default function App() {
 
   return (
     <>
-      {/* ARCHITECTURAL RAIL HEADER WITH WEBGL2 LIQUID GLASS CONTROLS */}
-      <header className="rail-header">
-        <div className="rail-header-inner">
-          <span className="rail-rivet l" aria-hidden="true" />
-          <span className="rail-rivet r" aria-hidden="true" />
-
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              className="flex items-center gap-2.5 text-left"
-              onClick={() => {
-                stopCamera();
-                setTab("explore");
-                setPhase("gallery");
-              }}
-            >
-              <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#0088FF] text-white shadow-sm [&_svg]:size-5">
-                <BrandIcon />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[16px] leading-tight font-bold tracking-tight">MIRRA</div>
-                <div className="hidden sm:block text-[11px] text-[var(--i-label2)]">{t.brandSub}</div>
-              </div>
-            </button>
-            <div className="hidden md:block">
-              <GlassBadge>{isPro ? "PRO" : "GLASS"}</GlassBadge>
+      {/* SERENE MINIMAL HEADER — 3 CLEAN ELEMENTS, ZERO CLUTTER */}
+      <header className="studio-header">
+        <div className="studio-header-inner">
+          <button
+            type="button"
+            className="flex items-center gap-2.5 text-left"
+            onClick={() => {
+              stopCamera();
+              setTab("explore");
+              setPhase("showcase");
+            }}
+          >
+            <div className="grid size-8 place-items-center rounded-[10px] bg-[#111318] text-white dark:bg-white dark:text-[#0B101D] [&_svg]:size-4">
+              <BrandIcon />
             </div>
-          </div>
+            <span className="text-[16px] font-bold tracking-[-0.02em]">MIRRA</span>
+          </button>
 
           <div className="desktop-tabs">
             <GlassTabs
-              aria-label="Main navigation"
+              aria-label="Navigation"
               size="md"
               value={tab}
               onValueChange={setTab}
@@ -631,12 +628,8 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2">
-            <GlassButton
-              size="md"
-              onClick={() => setLang((l) => (l === "vi" ? "en" : "vi"))}
-              aria-label="Switch language"
-            >
-              {lang === "vi" ? "VI · EN" : "EN · VI"}
+            <GlassButton size="md" onClick={() => setLang((l) => (l === "vi" ? "en" : "vi"))}>
+              {lang === "vi" ? "EN" : "VI"}
             </GlassButton>
             <GlassButton
               size="md"
@@ -649,15 +642,15 @@ export default function App() {
         </div>
       </header>
 
-      {/* ARCHITECTURAL RAIL MAIN CANVAS */}
-      <main className="rail-main">
+      {/* MAIN STUDIO CANVAS */}
+      <main className="studio-main">
         {bootError && (
           <div className="error-box">
             <AlertIcon />
             <div className="grid gap-2">
               <strong>{bootError}</strong>
               <GlassButton size="sm" onClick={loadSession}>
-                {en ? "Retry" : "Kết nối lại"}
+                {en ? "Retry" : "Thử lại"}
               </GlassButton>
             </div>
           </div>
@@ -666,184 +659,145 @@ export default function App() {
         {/* TAB 1: EXPLORE */}
         {tab === "explore" && (
           <>
-            {/* GALLERY: 4 REFRACTING LIQUID GLASS WELLS */}
-            {phase === "gallery" && (
-              <>
-                <div className="flex flex-wrap items-end justify-between gap-4 pb-1">
-                  <div className="grid gap-2 max-w-[640px]">
-                    <span className="badge badge-blue">
-                      <span className="dot" />
-                      {en ? "LIQUID GLASS · 30s SELF-DISCOVERY" : "LIQUID GLASS · 30 GIÂY ĐỌC VỊ BẢN CHẤT ẨN"}
-                    </span>
-                    <h1 className="text-[30px] sm:text-[38px] leading-[1.14] font-bold tracking-[-0.03em]">
-                      {en ? (
-                        <>Discover the hidden side <span className="serif-em">that bends your choices.</span></>
-                      ) : (
-                        <>Chọn 1 câu hỏi khiến bạn <span className="serif-em">tò mò nhất</span> về chính mình.</>
-                      )}
+            {/* 1. SINGLE ICONIC SPATIAL HERO CANVAS (CALM, IMMERSIVE, ZERO CLUTTER) */}
+            {phase === "showcase" && (
+              <section className="hero-canvas">
+                <AmbientAurora variant={activeApp} dark={dark} watermark={heroInfo.watermark} />
+
+                {/* Top quiet whisper */}
+                <div className="relative z-10 flex items-center justify-between gap-4">
+                  <span className="font-mono-num text-xs font-medium tracking-wider uppercase text-[var(--i-label2)]">
+                    {heroInfo.code} / 04 · {appDef.name}
+                  </span>
+                  <span className="text-xs font-medium text-[var(--i-label2)]">
+                    {isPro
+                      ? (en ? "MIRRA Pro Active" : "MIRRA Pro · Không giới hạn")
+                      : (remRuns > 0 ? t.freeTriesLeft(remRuns, freeQuota) : t.outOfTries)}
+                  </span>
+                </div>
+
+                {/* Main Split: Editorial Statement Left + Floating Liquid Glass Sculpture Right */}
+                <div className="hero-grid">
+                  <div className="grid gap-6">
+                    <h1 className="hero-display">
+                      {heroInfo[lang].pre}
+                      <span className="serif-em">{heroInfo[lang].em}</span>
+                      {heroInfo[lang].post}
                     </h1>
+                    <p className="hero-lead">{heroInfo[lang].lead}</p>
+                    <div className="flex flex-wrap items-center gap-4 pt-2">
+                      <GlassActionButton
+                        size="lg"
+                        material="tinted"
+                        className="bg-[#0088FF] text-white"
+                        pendingLabel={en ? "Opening..." : "Đang mở..."}
+                        successLabel={en ? "Ready" : "Bắt đầu"}
+                        onAction={async () => startExperience(activeApp)}
+                      >
+                        {heroInfo[lang].cta}
+                      </GlassActionButton>
+                      <span className="text-xs font-medium text-[var(--i-label2)]">
+                        {en ? heroInfo.metaEn : heroInfo.metaVi}
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    {isPro ? (
-                      <span className="badge badge-green">
-                        <span className="dot" />
-                        {t.proBadgeFull || t.proBadge}
-                      </span>
-                    ) : (
-                      <>
-                        <span className={`badge ${remRuns > 0 ? "badge-green" : "badge-orange"}`}>
-                          <span className="dot" />
-                          {remRuns > 0 ? t.freeTriesLeft(remRuns, freeQuota) : t.outOfTries}
-                        </span>
-                        <GlassButton
-                          size="sm"
-                          material="tinted"
-                          className="bg-[#0088FF] text-white"
-                          icon={<SparkIcon />}
-                          onClick={() => openPaywall("pro_unlimited", "pro_unlimited")}
-                        >
-                          Pro
-                        </GlassButton>
-                      </>
-                    )}
+                  {/* Sculptural Floating WebGL2 Liquid Glass Preview Card */}
+                  <div className="flex justify-center lg:justify-end">
+                    <GlassCard
+                      live
+                      blur={3}
+                      className="w-full max-w-[340px] p-7 grid gap-5 cursor-pointer"
+                      onClick={() => startExperience(activeApp)}
+                    >
+                      <div className="flex items-center justify-between text-xs font-medium opacity-65">
+                        <span>{appDef.name}</span>
+                        <span className="font-mono-num">{en ? "LIVE PREVIEW" : "MÔ PHỎNG"}</span>
+                      </div>
+
+                      <div>
+                        <div className="text-[64px] leading-none font-bold tracking-[-0.04em]">
+                          <GlassCounter value={heroInfo.previewNum} />
+                          <span className="text-[28px] font-semibold opacity-65">{heroInfo.previewSuffix}</span>
+                        </div>
+                        <p className="mt-2 text-sm font-semibold">
+                          {en ? heroInfo.cardTagEn : heroInfo.cardTagVi}
+                        </p>
+                      </div>
+
+                      <div className="pt-4 border-t border-current/10 text-xs leading-relaxed opacity-70">
+                        {en ? heroInfo.cardSubEn : heroInfo.cardSubVi}
+                      </div>
+                    </GlassCard>
                   </div>
                 </div>
 
-                {/* 2x2 SIGNATURE LIQUID GLASS REFRACTION WELLS (just like liquidglass.onemorethink.dev Card showcase!) */}
-                <section className="grid gap-5 md:grid-cols-2" aria-label="MIRRA Experiences">
-                  {APP_ORDER.map((key) => {
-                    const meta = GALLERY_CARDS[key];
-                    const copy = meta[lang];
-                    const item = APPS[key];
-                    return (
-                      <div
-                        key={key}
-                        className="lg-well lg-well-interactive cursor-pointer"
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => launchApp(key)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            launchApp(key);
-                          }
-                        }}
-                      >
-                        {/* Moving color pills refracted through real WebGL2 GlassCard */}
-                        <div className="lg-well-stage">
-                          <LiquidPillBackdrop variant={key} compact />
-                          <GlassCard
-                            live
-                            blur={3}
-                            className="relative z-10 w-[214px] p-4 grid gap-1.5 text-left"
-                          >
-                            <div className="flex items-center justify-between text-[11px] font-semibold opacity-70">
-                              <span>{item.name}</span>
-                              <span className="size-2 rounded-full bg-[#34C759]" />
-                            </div>
-                            <div className="text-[40px] leading-none font-bold tracking-tight num">
-                              {meta.previewNum}
-                              <span className="text-[20px] opacity-75">{meta.previewSuffix}</span>
-                            </div>
-                            <div className="text-xs font-medium opacity-75 pt-0.5">
-                              {en ? meta.previewSubEn : meta.previewSubVi}
-                            </div>
-                          </GlassCard>
-                        </div>
+                {/* Bottom Quiet 4-Experience Switcher Dock */}
+                <div className="hero-dock">
+                  <div className="exp-selector" role="tablist" aria-label="Choose experience">
+                    {APP_ORDER.map((key) => {
+                      const h = HERO_SHOWCASE[key];
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          role="tab"
+                          className="exp-chip"
+                          aria-selected={activeApp === key}
+                          onClick={() => setActiveApp(key)}
+                        >
+                          <span className="exp-chip-num">{h.code}</span>
+                          <span>{APPS[key].name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                        {/* Clean architectural well footer */}
-                        <div className="px-6 pb-6 pt-2 flex flex-col gap-3">
-                          <div className="grid gap-1.5">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-[#0088FF]">
-                              {copy.eyebrow}
-                            </span>
-                            <h2 className="text-[20px] leading-snug font-bold tracking-tight">{copy.title}</h2>
-                            <p className="text-[14px] leading-relaxed text-[var(--i-label2)]">{copy.hook}</p>
-                          </div>
-
-                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--i-sep)]">
-                            <span className="text-xs font-medium text-[var(--i-label2)]">
-                              {en ? "Free 50% preview" : "Xem trước 50% miễn phí"}
-                            </span>
-                            <GlassButton
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                launchApp(key);
-                              }}
-                            >
-                              {en ? "Start →" : "Đo ngay →"}
-                            </GlassButton>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </section>
-              </>
+                  <span className="hidden md:block text-xs text-[var(--i-label2)]">
+                    {en ? "Free 50% preview · Unlock hidden report anytime" : "Xem trước 50% miễn phí · Mở khóa phần ẩn bất kỳ lúc nào"}
+                  </span>
+                </div>
+              </section>
             )}
 
-            {/* ACTIVE IMMERSIVE EXPERIENCE */}
-            {phase !== "gallery" && (
-              <section className="plain-panel">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--i-sep)]">
-                  <div className="flex items-center gap-2">
+            {/* 2. SETUP STAGE (MindAge WebGL2 Slider / FirstGlance Biometric Scan) */}
+            {phase === "setup" && (
+              <div className="studio-narrow">
+                <div className="zen-stage">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-mono-num text-xs font-semibold uppercase tracking-wider text-[var(--i-label2)]">
+                      {appDef.name}
+                    </span>
                     <GlassButton
                       size="sm"
-                      onClick={() => {
-                        stopCamera();
-                        setPhase("gallery");
-                      }}
-                    >
-                      ← {en ? "All 4 Apps" : "4 Trải nghiệm"}
-                    </GlassButton>
-                    <GlassBadge>{appDef.name}</GlassBadge>
+                      className="w-8 !px-0"
+                      aria-label={t.back}
+                      icon={<CloseIcon />}
+                      onClick={() => { stopCamera(); setPhase("showcase"); }}
+                    />
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    {isPro ? (
-                      <span className="badge badge-green">
-                        <span className="dot" />
-                        {t.proBadge}
-                      </span>
-                    ) : (
-                      <span className={`badge ${remRuns > 0 ? "badge-green" : "badge-orange"}`}>
-                        <span className="dot" />
-                        {remRuns > 0 ? t.freeTriesLeft(remRuns, freeQuota) : t.outOfTries}
-                      </span>
-                    )}
-                  </div>
-                </div>
+                  {activeApp === "mindage" && (
+                    <div className="zen-q-wrap">
+                      <div className="grid gap-2">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-[#0088FF]">
+                          {en ? "Step 0 · Baseline" : "Bước đầu · Tuổi giấy tờ"}
+                        </span>
+                        <h2 className="zen-q-title">
+                          {en ? "How old are you on paper right now?" : "Tuổi thật hiện tại trên giấy tờ của bạn?"}
+                        </h2>
+                      </div>
 
-                {/* SETUP: MINDAGE WEBGL2 RANGE SLIDER */}
-                {phase === "setup" && activeApp === "mindage" && (
-                  <div className="quiz-split">
-                    <div className="lg-well">
-                      <div className="lg-well-stage-tall">
-                        <LiquidPillBackdrop variant="mindage" />
-                        <GlassCard live blur={3} className="relative z-10 w-[236px] p-5 text-center grid gap-2">
-                          <span className="text-xs font-semibold uppercase tracking-wider opacity-70">
-                            {en ? "Biological Age" : "Tuổi giấy tờ"}
-                          </span>
-                          <div className="text-[56px] leading-none font-bold tracking-tight">
+                      <div className="plain-sub p-6">
+                        <div className="flex items-baseline justify-between mb-3">
+                          <span className="text-sm text-[var(--i-label2)]">{appCopy.ageLbl}</span>
+                          <div className="text-[48px] leading-none font-bold tracking-tight text-[#0088FF]">
                             <GlassCounter value={realAge} />
                           </div>
-                          <span className="text-xs opacity-70">
-                            {en ? "Slide to lock your real age" : "Kéo thấu kính để chọn đúng tuổi"}
-                          </span>
-                        </GlassCard>
-                      </div>
-                    </div>
-
-                    <div className="grid gap-5">
-                      <span className="badge badge-blue">{en ? "STEP 0 · SET BASELINE" : "BƯỚC ĐẦU · CHỌN TUỔI GIẤY TỜ"}</span>
-                      <h1 className="text-[28px] leading-tight font-bold tracking-tight">
-                        {en ? "How old are you on paper right now?" : "Tuổi thật hiện tại trên giấy tờ của bạn?"}
-                      </h1>
-                      <div className="plain-sub p-5">
+                        </div>
                         <RangeSlider
-                          label={appCopy.ageLbl}
+                          label=""
+                          showValue={false}
                           value={realAge}
                           min={16}
                           max={72}
@@ -857,207 +811,217 @@ export default function App() {
                           }}
                         />
                       </div>
-                      <GlassActionButton
-                        size="lg"
-                        material="tinted"
-                        className="bg-[#0088FF] text-white"
-                        pendingLabel={en ? "Starting..." : "Đang mở..."}
-                        successLabel={en ? "Ready" : "Sẵn sàng"}
-                        onAction={async () => {
-                          qStartRef.current = Date.now();
-                          setPhase("quiz");
-                        }}
-                      >
-                        {appCopy.cta}
-                      </GlassActionButton>
-                    </div>
-                  </div>
-                )}
 
-                {/* SETUP: FIRSTGLANCE BIOMETRIC SCANNER */}
-                {phase === "setup" && activeApp === "firstglance" && (
-                  <div className="quiz-split">
-                    <div className="grid gap-3">
-                      {camActive ? (
-                        <div className="glance-hud h-[260px]">
-                          <video ref={videoRef} playsInline muted className="glance-photo" />
-                          <div className="hud-brackets"><span className="tl" /><span className="tr" /><span className="bl" /><span className="br" /></div>
-                          <div className="scan-beam" />
-                          <div className="hud-chip-tl">LIVE CAMERA</div>
-                        </div>
-                      ) : (
-                        <FirstGlanceHUD score={84} />
-                      )}
-                      <div className="plain-sub flex items-center justify-between !py-2.5">
-                        <span className="text-xs font-medium text-[var(--i-label2)]">
-                          {en ? "On-device pixel scan · Raw photos never stored" : "Quét pixel tại máy · Không lưu ảnh gốc"}
-                        </span>
-                        <span className="font-mono-num text-xs font-bold text-[#34C759]">0.3s</span>
-                      </div>
-                    </div>
-
-                    <div className="grid gap-4">
-                      <h1 className="text-[26px] leading-tight font-bold tracking-tight">
-                        {GALLERY_CARDS.firstglance[lang].title}
-                      </h1>
-                      <p className="text-sm text-[var(--i-label2)]">{appCopy.hook}</p>
-
-                      <input ref={fileInputRef} type="file" accept="image/*" className="sr-only" onChange={handleFileChange} />
-                      <div className="flex flex-wrap gap-2">
-                        <GlassButton
+                      <div>
+                        <GlassActionButton
                           size="lg"
                           material="tinted"
                           className="bg-[#0088FF] text-white"
-                          icon={<UploadIcon />}
-                          onClick={() => fileInputRef.current?.click()}
+                          pendingLabel={en ? "Starting..." : "Đang vào..."}
+                          successLabel={en ? "Ready" : "Sẵn sàng"}
+                          onAction={async () => {
+                            qStartRef.current = Date.now();
+                            setPhase("quiz");
+                          }}
                         >
-                          {appCopy.upBtn}
-                        </GlassButton>
-                        {!camActive ? (
-                          <GlassButton size="lg" icon={<CameraIcon />} onClick={startCamera}>
-                            {appCopy.camBtn}
-                          </GlassButton>
+                          {appCopy.cta}
+                        </GlassActionButton>
+                      </div>
+                    </div>
+                  )}
+
+                  {activeApp === "firstglance" && (
+                    <div className="grid gap-6 md:grid-cols-[0.9fr_1.1fr] items-center my-auto">
+                      <div>
+                        {camActive ? (
+                          <div className="glance-hud h-[250px]">
+                            <video ref={videoRef} playsInline muted className="glance-photo" />
+                            <div className="hud-brackets"><span className="tl" /><span className="tr" /><span className="bl" /><span className="br" /></div>
+                            <div className="scan-beam" />
+                            <div className="hud-chip-tl">LIVE CAMERA</div>
+                          </div>
                         ) : (
-                          <GlassButton
-                            size="lg"
-                            material="tinted"
-                            className="bg-[#1D1D1F] text-white dark:bg-white dark:text-[#0F1422]"
-                            icon={<CameraIcon />}
-                            onClick={captureCamera}
-                          >
-                            {appCopy.captureBtn}
-                          </GlassButton>
+                          <FirstGlanceHUD score={84} />
                         )}
                       </div>
 
-                      {camError && (
-                        <div className="error-box">
-                          <AlertIcon />
-                          <span>{camError}</span>
-                        </div>
-                      )}
+                      <div className="grid gap-4">
+                        <h2 className="text-[24px] leading-snug font-bold tracking-tight">
+                          {en ? "Choose a portrait or test a lighting style" : "Chọn ảnh chân dung hoặc thử 1 bối cảnh mẫu"}
+                        </h2>
+                        <p className="text-sm text-[var(--i-label2)]">
+                          {en ? "Processed on-device. Raw photos are never stored." : "Quét pixel tại máy — tuyệt đối không lưu ảnh gốc lên server."}
+                        </p>
 
-                      <div className="grid gap-2 pt-1">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--i-label2)]">
-                          {en ? "Or test instantly with 1 lighting preset" : "Hoặc chạm đo nhanh với 1 bối cảnh mẫu"}
-                        </span>
-                        {appCopy.samples.map((s) => (
-                          <button key={s.id} type="button" className="q-opt !min-h-[50px] !py-3 text-sm" onClick={() => runSamplePhoto(s)}>
-                            <span>{s.name}</span>
-                            <span className="text-xs font-bold text-[#0088FF]">0.3s →</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* QUIZ: LIVE REFRACTING LIQUID GLASS COUNTER + TACTILE CARDS */}
-                {phase === "quiz" && (
-                  <div className="quiz-split">
-                    <div className="lg-well">
-                      <div className="lg-well-stage-tall">
-                        <LiquidPillBackdrop variant={activeApp === "polarity" && qIdx >= 4 ? "polarityStress" : activeApp} />
-                        <GlassCard live blur={3} className="relative z-10 w-[240px] p-5 text-center grid gap-2">
-                          <span className="text-[11px] font-bold uppercase tracking-wider opacity-70">
-                            {activeApp === "polarity"
-                              ? (en ? "Live Structure Ratio" : "Tỷ lệ Cấu trúc trực tiếp")
-                              : activeApp === "mindmirror"
-                                ? (en ? "Reflex Speed" : "Tốc độ phản xạ")
-                                : (en ? "Estimated Mental Age" : "Tuổi tâm hồn ước tính")}
-                          </span>
-                          <div className="text-[52px] leading-none font-bold tracking-tight">
-                            {activeApp === "polarity" && (
-                              <>
-                                <GlassCounter value={liveMp} />
-                                <span className="text-2xl opacity-75">%</span>
-                              </>
-                            )}
-                            {activeApp === "mindmirror" && (
-                              <span className="font-mono-num">{(timerMs / 1000).toFixed(1)}s</span>
-                            )}
-                            {activeApp === "mindage" && <GlassCounter value={liveMentalAge} />}
-                          </div>
-                          <span className="text-xs font-medium opacity-80">
-                            {microFlash || (en ? "Signal updates live on every tap" : "Tín hiệu dịch chuyển theo từng chạm")}
-                          </span>
-                        </GlassCard>
-                      </div>
-                    </div>
-
-                    <div className="quiz-q-card" key={`q-${activeApp}-${qIdx}`}>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="badge badge-blue num">{t.stepOf(qIdx + 1, appCopy.qs.length)}</span>
-                        <span className="text-xs font-medium text-[var(--i-label2)]">{t.pressHint}</span>
-                      </div>
-
-                      <div className="prog-segs">
-                        {appCopy.qs.map((_, i) => (
-                          <div key={i} className={`prog-seg ${i < qIdx ? "done" : i === qIdx ? "now" : ""}`} />
-                        ))}
-                      </div>
-
-                      <h2 className="text-[22px] leading-snug font-bold tracking-tight">{appCopy.qs[qIdx].q}</h2>
-
-                      <div className="grid gap-2.5">
-                        {appCopy.qs[qIdx].opts.map((opt, idx) => (
-                          <button
-                            key={idx}
-                            type="button"
-                            className={`q-opt ${pickedOptIdx === idx ? "picked" : ""}`}
-                            role="radio"
-                            aria-checked={pickedOptIdx === idx}
-                            onClick={() => handlePickOption(opt, idx)}
-                          >
-                            <div className="flex items-center gap-3">
-                              <span className="q-key num">{idx + 1}</span>
-                              <span>{opt.t}</span>
-                            </div>
-                            <span className="q-dot" />
-                          </button>
-                        ))}
-                      </div>
-
-                      {qIdx > 0 && (
-                        <div>
+                        <input ref={fileInputRef} type="file" accept="image/*" className="sr-only" onChange={handleFileChange} />
+                        <div className="flex flex-wrap gap-2">
                           <GlassButton
-                            size="sm"
-                            onClick={() => {
-                              setQIdx(qIdx - 1);
-                              setAnswers((prev) => prev.slice(0, -1));
-                              timingsRef.current = timingsRef.current.slice(0, -1);
-                              qStartRef.current = Date.now();
-                            }}
+                            size="lg"
+                            material="tinted"
+                            className="bg-[#0088FF] text-white"
+                            icon={<UploadIcon />}
+                            onClick={() => fileInputRef.current?.click()}
                           >
-                            ← {t.back}
+                            {appCopy.upBtn}
                           </GlassButton>
+                          {!camActive ? (
+                            <GlassButton size="lg" icon={<CameraIcon />} onClick={startCamera}>
+                              {appCopy.camBtn}
+                            </GlassButton>
+                          ) : (
+                            <GlassButton
+                              size="lg"
+                              material="tinted"
+                              className="bg-[#111318] text-white dark:bg-white dark:text-[#0B101D]"
+                              icon={<CameraIcon />}
+                              onClick={captureCamera}
+                            >
+                              {appCopy.captureBtn}
+                            </GlassButton>
+                          )}
                         </div>
-                      )}
+
+                        {camError && (
+                          <div className="error-box">
+                            <AlertIcon />
+                            <span>{camError}</span>
+                          </div>
+                        )}
+
+                        <div className="grid gap-2 pt-2">
+                          {appCopy.samples.map((s) => (
+                            <button key={s.id} type="button" className="zen-opt !py-3.5 text-sm" onClick={() => runSamplePhoto(s)}>
+                              <span>{s.name}</span>
+                              <span className="font-mono-num text-xs font-semibold text-[#0088FF]">0.3s →</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div />
+                </div>
+              </div>
+            )}
+
+            {/* 3. ZEN SINGLE-FOCUS QUIZ STAGE (NO NOISE, PURE FLOW) */}
+            {phase === "quiz" && (
+              <div className="studio-narrow">
+                <div className="zen-stage">
+                  <div className="grid gap-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-mono-num text-xs font-semibold text-[var(--i-label2)]">
+                        {appDef.name} · {qIdx + 1} / {appCopy.qs.length}
+                      </span>
+                      <div className="flex items-center gap-3">
+                        {activeApp === "mindmirror" && (
+                          <span className="font-mono-num text-xs font-semibold text-[#0088FF]">
+                            {(timerMs / 1000).toFixed(1)}s
+                          </span>
+                        )}
+                        <GlassButton
+                          size="sm"
+                          className="w-8 !px-0"
+                          aria-label={t.back}
+                          icon={<CloseIcon />}
+                          onClick={() => setPhase("showcase")}
+                        />
+                      </div>
+                    </div>
+                    <div className="zen-progress">
+                      <div
+                        className="zen-progress-bar"
+                        style={{ width: `${Math.round(((qIdx + 1) / appCopy.qs.length) * 100)}%` }}
+                      />
                     </div>
                   </div>
-                )}
 
-                {/* CEREMONY */}
-                {phase === "ceremony" && <ScanCeremony appKey={activeApp} lang={lang} />}
+                  <div className="zen-q-wrap" key={`q-${activeApp}-${qIdx}`}>
+                    <h2 className="zen-q-title">{appCopy.qs[qIdx].q}</h2>
+                    <div className="grid gap-3">
+                      {appCopy.qs[qIdx].opts.map((opt, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          className={`zen-opt ${pickedOptIdx === idx ? "picked" : ""}`}
+                          role="radio"
+                          aria-checked={pickedOptIdx === idx}
+                          onClick={() => handlePickOption(opt, idx)}
+                        >
+                          <div className="flex items-center gap-3.5">
+                            <span className="zen-key">{idx + 1}</span>
+                            <span>{opt.t}</span>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
 
-                {/* QUOTA WALL (HTTP 402) */}
-                {phase === "quota" && (
-                  <div className="max-w-[520px] mx-auto my-6 text-center grid justify-items-center gap-4">
-                    <div className="grid size-16 place-items-center rounded-2xl bg-[#FF8D28]/15 text-[#FF8D28] [&_svg]:size-7">
+                  <div className="flex items-center justify-between gap-3 pt-2 text-xs text-[var(--i-label2)]">
+                    <div>
+                      {qIdx > 0 ? (
+                        <button
+                          type="button"
+                          className="font-semibold hover:text-[var(--i-label)]"
+                          onClick={() => {
+                            setQIdx(qIdx - 1);
+                            setAnswers((prev) => prev.slice(0, -1));
+                            timingsRef.current = timingsRef.current.slice(0, -1);
+                            qStartRef.current = Date.now();
+                          }}
+                        >
+                          ← {t.back}
+                        </button>
+                      ) : (
+                        <span>{t.pressHint}</span>
+                      )}
+                    </div>
+                    <span className="font-mono-num">
+                      {activeApp === "polarity" && (
+                        <>
+                          {microFlash ? `${microFlash} · ` : ""}
+                          <GlassCounter value={liveMp} />%
+                        </>
+                      )}
+                      {activeApp === "mindage" && (
+                        <>
+                          {en ? "Est. age " : "Ước tính "}
+                          <GlassCounter value={liveMentalAge} />
+                        </>
+                      )}
+                      {activeApp === "mindmirror" && (microFlash || (en ? "Reflex active" : "Đang đo phản xạ"))}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 4. REVEAL CEREMONY */}
+            {phase === "ceremony" && (
+              <div className="studio-narrow">
+                <div className="zen-stage">
+                  <ScanCeremony appKey={activeApp} lang={lang} />
+                </div>
+              </div>
+            )}
+
+            {/* 5. QUOTA WALL (HTTP 402) */}
+            {phase === "quota" && (
+              <div className="studio-narrow">
+                <div className="zen-stage items-center text-center justify-center">
+                  <div className="max-w-[460px] grid justify-items-center gap-5">
+                    <div className="grid size-14 place-items-center rounded-2xl bg-[#FF8D28]/14 text-[#FF8D28] [&_svg]:size-6">
                       <LockIcon />
                     </div>
-                    <span className="badge badge-orange">
-                      <span className="dot" />
-                      {en ? "PROFILE COMPUTED · READY TO UNLOCK" : "HỒ SƠ CỦA BẠN ĐÃ ĐO XONG"}
-                    </span>
-                    <h2 className="text-[26px] leading-tight font-bold">{t.quotaTitle(freeQuota)}</h2>
-                    <p className="text-sm text-[var(--i-label2)]">{t.quotaSub}</p>
-                    <div className="w-full max-w-[360px]">
+                    <h2 className="text-[28px] leading-tight font-bold tracking-tight">{t.quotaTitle(freeQuota)}</h2>
+                    <p className="text-sm leading-relaxed text-[var(--i-label2)]">{t.quotaSub}</p>
+                    <div className="w-full max-w-[340px]">
                       <GlassSlideToConfirm
                         size="lg"
                         mirror
                         fillClassName="bg-[#0088FF] text-white"
-                        pendingLabel={en ? "Opening checkout..." : "Đang mở thanh toán..."}
+                        pendingLabel={en ? "Opening..." : "Đang mở..."}
                         successLabel={en ? "Ready" : "Sẵn sàng"}
                         resetAfter={1800}
                         onConfirm={() => openPaywall("pro_unlimited", "pro_unlimited")}
@@ -1065,381 +1029,322 @@ export default function App() {
                         {t.quotaCta}
                       </GlassSlideToConfirm>
                     </div>
-                    <div className="flex flex-wrap justify-center gap-2">
-                      <GlassButton
-                        size="md"
-                        material="tinted"
-                        className="bg-[#0088FF] text-white"
-                        icon={<SparkIcon />}
+                    <div className="flex items-center gap-4 text-xs">
+                      <button
+                        type="button"
+                        className="font-semibold text-[#0088FF] underline underline-offset-4"
                         onClick={() => openPaywall("pro_unlimited", "pro_unlimited")}
                       >
-                        {t.quotaCta}
-                      </GlassButton>
-                      <GlassButton size="md" onClick={() => setPhase("gallery")}>
+                        {en ? "Or click to unlock" : "Hoặc bấm mở nhanh"}
+                      </button>
+                      <button
+                        type="button"
+                        className="text-[var(--i-label2)] hover:text-[var(--i-label)]"
+                        onClick={() => setPhase("showcase")}
+                      >
                         {t.back}
-                      </GlassButton>
+                      </button>
                     </div>
                   </div>
-                )}
+                </div>
+              </div>
+            )}
 
-                {/* RESULT: REFRACTING LIQUID GLASS HERO + CLASSIFIED VAULT WITH SLIDE-TO-UNLOCK */}
-                {phase === "result" && assessment && (() => {
-                  const hero = parseHeroParts(assessment.result.hero_num);
-                  const backdropVariant =
-                    assessment.app_key === "polarity" && stressed ? "polarityStress" : assessment.app_key;
+            {/* 6. MUSEUM-GRADE RESULT REVEAL (CALM, SPACIOUS, IRRESISTIBLE SEALED ENVELOPE) */}
+            {phase === "result" && assessment && (() => {
+              const hero = parseHeroParts(assessment.result.hero_num);
+              const auroraKey = assessment.app_key === "polarity" && stressed ? "polarityStress" : assessment.app_key;
 
-                  return (
-                    <div className="grid gap-6">
-                      {/* 1. SIGNATURE LIQUID GLASS HERO SHOWCASE WELL */}
-                      <div className="lg-well">
-                        <div className="lg-well-stage-tall !p-6 sm:!p-8">
-                          <LiquidPillBackdrop variant={backdropVariant} />
+              return (
+                <div className="studio-narrow">
+                  {/* Top Quiet Breadcrumb */}
+                  <div className="flex items-center justify-between gap-3">
+                    <GlassButton size="sm" onClick={() => setPhase("showcase")}>
+                      ← {en ? "All Experiences" : "Trang chính"}
+                    </GlassButton>
+                    <span className="font-mono-num text-xs text-[var(--i-label2)]">
+                      {appDef.name} · {assessment.result.main_unlocked ? t.fullOpen : t.freeHalf}
+                    </span>
+                  </div>
 
-                          <div className="relative z-10 w-full grid gap-5 lg:grid-cols-[1.15fr_0.85fr] items-center">
-                            <GlassCard live blur={3} className="p-6 grid gap-3">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className={`badge ${assessment.result.main_unlocked ? "badge-green" : "badge-orange"}`}>
-                                  <span className="dot" />
-                                  {assessment.result.main_unlocked ? t.fullOpen : t.freeHalf}
-                                </span>
-                                <span className="badge badge-neu">
-                                  {assessment.ai_source?.startsWith("gemini") ? "Gemini AI" : "MIRRA Core"}
-                                </span>
-                              </div>
+                  {/* ACT 1: FLOATING LIQUID GLASS HERO CARD OVER AMBIENT AURORA */}
+                  <section className="result-stage">
+                    <AmbientAurora variant={auroraKey} dark={dark} watermark={hero.num !== null ? String(hero.num) : ""} />
 
-                              <div className="text-[52px] leading-none font-bold tracking-tight">
-                                {hero.num !== null ? (
-                                  <>
-                                    <GlassCounter value={hero.num} />
-                                    <span>{hero.rest}</span>
-                                  </>
-                                ) : (
-                                  assessment.result.hero_num
-                                )}
-                              </div>
-
-                              <div className="text-xs font-bold uppercase tracking-wider text-[#0088FF]">
-                                {assessment.result.hero_sub}
-                              </div>
-                              <h2 className="text-[22px] leading-snug font-bold tracking-tight">
-                                {assessment.result.title}
-                              </h2>
-                              <p className="text-sm leading-relaxed opacity-80">{assessment.result.half_free}</p>
-
-                              <div className="pt-2">
-                                <GlassButtonGroup aria-label="Share actions" size="md">
-                                  <GlassButtonGroupItem
-                                    onClick={() => {
-                                      downloadStoryPng(assessment.result, appDef.name, dark);
-                                      toast.success(en ? "Saved 9:16 Story PNG" : "Đã tải ảnh Story 9:16");
-                                    }}
-                                  >
-                                    <DownloadIcon />
-                                    <span>{t.saveStory}</span>
-                                  </GlassButtonGroupItem>
-                                  <GlassButtonGroupSeparator />
-                                  <GlassButtonGroupItem onClick={() => copySummary(assessment)}>
-                                    {copiedId === assessment.id ? <CheckIcon /> : <CopyIcon />}
-                                    <span>{copiedId === assessment.id ? t.copied : t.copyShort || t.copyResult}</span>
-                                  </GlassButtonGroupItem>
-                                </GlassButtonGroup>
-                              </div>
-                            </GlassCard>
-
-                            {/* Interactive Kinetic Widget beside Glass Hero */}
-                            <GlassCard live blur={3} className="p-5 grid gap-3">
-                              {assessment.app_key === "polarity" && (
-                                <>
-                                  <PolarityOrb
-                                    mp={assessment.result.metrics?.mp || 66}
-                                    fp={assessment.result.metrics?.fp || 34}
-                                    stressed={stressed}
-                                    compact
-                                  />
-                                  <GlassTabs
-                                    aria-label="Stress simulation"
-                                    size="sm"
-                                    value={stressed ? "stress" : "calm"}
-                                    onValueChange={(v) => setStressed(v === "stress")}
-                                    options={[
-                                      { value: "calm", label: en ? "Calm" : "Bình thường" },
-                                      { value: "stress", label: en ? "Pressure" : "Khi áp lực" }
-                                    ]}
-                                  />
-                                </>
-                              )}
-
-                              {assessment.app_key === "mindmirror" && (() => {
-                                const geniuses = assessment.result.metrics?.geniuses || {};
-                                const scores = {
-                                  einstein: geniuses.einstein?.pct || 80,
-                                  edison: geniuses.edison?.pct || 74,
-                                  davinci: geniuses.davinci?.pct || 76,
-                                  tesla: geniuses.tesla?.pct || 72
-                                };
-                                const curKey = selectedGenius || assessment.result.metrics?.top_genius || "einstein";
-                                return (
-                                  <>
-                                    <MindMirrorWeb scores={scores} activeKey={curKey} compact />
-                                    <GlassTabs
-                                      aria-label="Compare genius"
-                                      size="sm"
-                                      value={curKey}
-                                      onValueChange={setSelectedGenius}
-                                      options={Object.entries(geniuses).map(([gk, g]) => ({
-                                        value: gk,
-                                        label: g.name.split(" ").pop()
-                                      }))}
-                                    />
-                                  </>
-                                );
-                              })()}
-
-                              {assessment.app_key === "firstglance" && (
-                                <>
-                                  <FirstGlanceHUD
-                                    score={assessment.result.metrics?.score || 80}
-                                    boost={enhanceBoost}
-                                    photoPreview={photoPreview}
-                                    compact
-                                  />
-                                  <RangeSlider
-                                    label={en ? "Preview +14pt lighting fix" : "Thử kéo sáng tăng +14 điểm"}
-                                    value={enhanceBoost}
-                                    min={0}
-                                    max={100}
-                                    step={1}
-                                    size="md"
-                                    color="#0088FF"
-                                    theme={dark ? "dark" : "light"}
-                                    onChange={setEnhanceBoost}
-                                  />
-                                </>
-                              )}
-
-                              {assessment.app_key === "mindage" && (
-                                <MindAgeOrbits
-                                  bio={assessment.result.metrics?.bio || realAge}
-                                  mental={assessment.result.metrics?.mental || 32}
-                                  finAge={assessment.result.metrics?.fin_age || 30}
-                                  compact
-                                />
-                              )}
-                            </GlassCard>
-                          </div>
-                        </div>
+                    <GlassCard live blur={3} className="relative z-10 p-7 sm:p-9 grid gap-5">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <span className="font-mono-num text-xs font-semibold uppercase tracking-wider opacity-65">
+                          {assessment.result.hero_sub}
+                        </span>
+                        {assessment.app_key === "polarity" && (
+                          <GlassTabs
+                            aria-label="State simulator"
+                            size="sm"
+                            value={stressed ? "stress" : "calm"}
+                            onValueChange={(v) => setStressed(v === "stress")}
+                            options={[
+                              { value: "calm", label: en ? "Calm" : "Bình thường" },
+                              { value: "stress", label: en ? "Under Stress" : "Khi áp lực" }
+                            ]}
+                          />
+                        )}
                       </div>
 
-                      {/* 2. BENTO METRICS + CLIFFHANGER */}
-                      <BentoGrid items={assessment.result.bento || []} />
+                      <div className="text-[60px] sm:text-[72px] leading-none font-bold tracking-[-0.04em]">
+                        {hero.num !== null ? (
+                          <>
+                            <GlassCounter value={hero.num} />
+                            <span>{hero.rest}</span>
+                          </>
+                        ) : (
+                          assessment.result.hero_num
+                        )}
+                      </div>
 
-                      <div className="cliffhanger">{assessment.result.cliffhanger}</div>
+                      <h1 className="text-[26px] sm:text-[30px] leading-tight font-bold tracking-tight">
+                        {assessment.result.title}
+                      </h1>
+                      <p className="text-[16px] leading-relaxed opacity-80 max-w-[580px]">
+                        {assessment.result.half_free}
+                      </p>
 
-                      {/* 3. CLASSIFIED BLIND-SPOT VAULT WITH REAL WEBGL2 SLIDE-TO-CONFIRM */}
-                      {assessment.result.main_unlocked && assessment.result.deep_text ? (
-                        <div className="vault-open">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <strong className="text-lg">{assessment.result.deep_title}</strong>
-                            <span className="badge badge-green">
-                              <span className="dot" />
-                              {t.fullOpen}
-                            </span>
-                          </div>
-                          <p className="text-[15px] leading-relaxed">{assessment.result.deep_text}</p>
-
-                          <div className="grid gap-3 md:grid-cols-2">
-                            <div className="plain-sub bg-[var(--i-card)]">
-                              <span className="badge badge-green">{t.doWeek}</span>
-                              <ul className="grid gap-1.5 pl-4 text-sm list-disc">
-                                {(assessment.result.do_list || []).map((line, i) => <li key={i}>{line}</li>)}
-                              </ul>
-                            </div>
-                            <div className="plain-sub bg-[var(--i-card)]">
-                              <span className="badge badge-red">{t.dontWeek}</span>
-                              <ul className="grid gap-1.5 pl-4 text-sm list-disc">
-                                {(assessment.result.dont_list || []).map((line, i) => <li key={i}>{line}</li>)}
-                              </ul>
-                            </div>
-                          </div>
-
-                          {assessment.app_key === "polarity" && (
-                            <QuadrantChart mp={assessment.result.metrics?.mp || 64} ap={assessment.result.metrics?.ap || 70} stressed={stressed} lang={lang} />
-                          )}
-                          {assessment.app_key === "mindmirror" && (
-                            <BellCurveChart score={assessment.result.metrics?.score || 84} label={`Top ${Math.max(2, 100 - (assessment.result.metrics?.score || 84))}%`} lang={lang} />
-                          )}
-                          {assessment.app_key === "mindage" && (
-                            <MindAgeBars bio={assessment.result.metrics?.bio || realAge} mental={assessment.result.metrics?.mental || 32} finAge={assessment.result.metrics?.fin_age || 30} lang={lang} />
-                          )}
-                        </div>
-                      ) : (
-                        <div className="vault-card">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="grid gap-1">
-                              <span className="badge badge-orange">
-                                <span className="dot" />
-                                {en ? "3 HIDDEN PATTERNS DETECTED" : "PHÁT HIỆN 3 TÍN HIỆU ẨN TRONG HỒ SƠ CỦA BẠN"}
-                              </span>
-                              <strong className="text-[19px]">{assessment.result.deep_title}</strong>
-                            </div>
-                            <span className="text-xs font-semibold text-[var(--i-label2)]">
-                              {en ? "84% of your type unlocked this" : "84% người cùng nhóm bạn đã mở phần này"}
-                            </span>
-                          </div>
-
-                          <div className="grid gap-2.5">
-                            {getVaultTeasers(assessment.app_key, lang).map((row, idx) => (
-                              <div key={idx} className="vault-row">
-                                <span className="vault-row-lbl">{row.lbl}</span>
-                                <p className="vault-row-line">
-                                  {row.pre}
-                                  <span className="redact" style={{ width: row.bar }} aria-hidden="true" />
-                                  {row.post}
-                                </p>
-                              </div>
-                            ))}
-                          </div>
-
-                          {/* SIGNATURE LIQUID GLASS SLIDE-TO-UNLOCK + 1-TAP BUTTON */}
-                          <div className="plain-sub lg-grid-bg p-5 grid gap-4">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div>
-                                <strong className="text-[15px] block">
-                                  {en ? "Slide the glass lens to break the seal" : "Kéo thấu kính lỏng sang phải để phá niêm phong"}
-                                </strong>
-                                <span className="text-xs text-[var(--i-label2)]">
-                                  {en ? "One-time unlock · No subscription · Instant reveal" : "Trả 1 lần bằng 1 ly cà phê · Không tự gia hạn · Mở ngay lập tức"}
-                                </span>
-                              </div>
-                              <strong className="num text-lg text-[#0088FF]">
-                                {en ? appDef.priceEn : appDef.priceVi}
-                              </strong>
-                            </div>
-
-                            <GlassSlideToConfirm
-                              size="lg"
-                              mirror
-                              fillClassName="bg-[#0088FF] text-white"
-                              pendingLabel={en ? "Opening seal..." : "Đang mở két..."}
-                              successLabel={en ? "Checkout ready" : "Mở thanh toán"}
-                              resetAfter={1800}
-                              onConfirm={() => openPaywall(appDef.productKey, `asm:${assessment.id}`)}
-                            >
-                              {en
-                                ? `Slide to unlock · ${appDef.priceEn}`
-                                : `Trượt để mở 50% ẩn · ${appDef.priceVi}`}
-                            </GlassSlideToConfirm>
-
-                            <div className="flex justify-end">
-                              <GlassButton
-                                size="md"
-                                material="tinted"
-                                className="bg-[#0088FF] text-white"
-                                icon={<LockIcon />}
-                                onClick={() => openPaywall(appDef.productKey, `asm:${assessment.id}`)}
-                              >
-                                {t.unlockHalfBtn(en ? appDef.priceEn : appDef.priceVi)}
-                              </GlassButton>
-                            </div>
-                          </div>
+                      {assessment.app_key === "firstglance" && (
+                        <div className="pt-2 grid gap-4 sm:grid-cols-[180px_1fr] items-center">
+                          <FirstGlanceHUD
+                            score={assessment.result.metrics?.score || 80}
+                            boost={enhanceBoost}
+                            photoPreview={photoPreview}
+                            compact
+                          />
+                          <RangeSlider
+                            label={en ? "Preview +14pt lighting fix" : "Kéo thử ánh sáng (+14 điểm)"}
+                            value={enhanceBoost}
+                            min={0}
+                            max={100}
+                            step={1}
+                            size="md"
+                            color="#0088FF"
+                            theme={dark ? "dark" : "light"}
+                            onChange={setEnhanceBoost}
+                          />
                         </div>
                       )}
 
-                      {/* 4. 2 FOLLOW-UP CURIOSITY QUESTIONS */}
-                      <div className="grid gap-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <strong className="text-base">{t.moreQTitle}</strong>
-                          <span className="badge badge-neu">{t.moreQPrice}</span>
+                      {assessment.app_key === "mindmirror" && (() => {
+                        const geniuses = assessment.result.metrics?.geniuses || {};
+                        const curKey = selectedGenius || assessment.result.metrics?.top_genius || "einstein";
+                        return (
+                          <div className="pt-2 grid gap-3">
+                            <GlassTabs
+                              aria-label="Compare genius"
+                              size="sm"
+                              value={curKey}
+                              onValueChange={setSelectedGenius}
+                              options={Object.entries(geniuses).map(([gk, g]) => ({
+                                value: gk,
+                                label: `${g.name.split(" ").pop()} ${g.pct}%`
+                              }))}
+                            />
+                            {geniuses[curKey]?.note && (
+                              <p className="text-xs opacity-75">{geniuses[curKey].note}</p>
+                            )}
+                          </div>
+                        );
+                      })()}
+
+                      <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+                        <GlassButtonGroup aria-label="Share" size="md">
+                          <GlassButtonGroupItem
+                            onClick={() => {
+                              downloadStoryPng(assessment.result, appDef.name, dark);
+                              toast.success(en ? "Saved 9:16 Story PNG" : "Đã tải ảnh Story 9:16");
+                            }}
+                          >
+                            <DownloadIcon />
+                            <span>{t.saveStory}</span>
+                          </GlassButtonGroupItem>
+                          <GlassButtonGroupSeparator />
+                          <GlassButtonGroupItem onClick={() => copySummary(assessment)}>
+                            {copiedId === assessment.id ? <CheckIcon /> : <CopyIcon />}
+                            <span>{copiedId === assessment.id ? t.copied : (en ? "Copy" : "Sao chép")}</span>
+                          </GlassButtonGroupItem>
+                        </GlassButtonGroup>
+
+                        <GlassButton
+                          size="md"
+                          icon={<ShareIcon />}
+                          onClick={() => {
+                            setPairPendingId(assessment.id);
+                            setTab("match");
+                          }}
+                        >
+                          {t.invitePair}
+                        </GlassButton>
+                      </div>
+                    </GlassCard>
+                  </section>
+
+                  {/* ACT 2: QUIET METRIC STRIP */}
+                  <div className={`metric-strip ${(assessment.result.bento || []).length > 4 ? "metric-strip-6" : ""}`}>
+                    {(assessment.result.bento || []).map((b, i) => (
+                      <div key={i} className="grid gap-1.5">
+                        <span className="text-xs text-[var(--i-label2)]">{b.l}</span>
+                        <strong className="num text-[24px] leading-tight font-bold">{b.v}</strong>
+                        <div className="bar-bg">
+                          <div className={`bar-fill ${b.c || ""}`} style={{ width: `${Math.min(100, Math.max(8, b.p || 50))}%` }} />
                         </div>
-                        <div className="grid gap-3 md:grid-cols-2">
-                          {(assessment.result.addons || []).map((ad) => (
-                            <div key={ad.index} className={`followup-card ${ad.unlocked ? "unlocked" : ""}`}>
-                              <strong className="text-[15px] leading-snug">{ad.q}</strong>
-                              {ad.unlocked && ad.a ? (
-                                <p className="text-sm leading-relaxed text-[var(--i-label2)]">{ad.a}</p>
-                              ) : (
-                                <>
-                                  <p className="text-xs text-[var(--i-label2)]">
-                                    {en ? "Tailored answer for your profile " : "Câu trả lời riêng cho nhóm điểm của bạn "}
-                                    <span className="redact" style={{ width: 68 }} aria-hidden="true" />
-                                  </p>
-                                  <div className="pt-1 mt-auto">
-                                    <GlassButton
-                                      size="sm"
-                                      icon={<LockIcon />}
-                                      onClick={() => openPaywall("addon_question", `asm:${assessment.id}:addon:${ad.index}`)}
-                                    >
-                                      {t.revealAns}
-                                    </GlassButton>
-                                  </div>
-                                </>
-                              )}
-                            </div>
-                          ))}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* ACT 3: LUXURY SEALED ENVELOPE (CLEAN, QUIET, HIGH-CONVERSION) */}
+                  {assessment.result.main_unlocked && assessment.result.deep_text ? (
+                    <section className="sealed-envelope">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono-num text-xs font-semibold uppercase tracking-wider text-[#34C759]">
+                          {t.fullOpen}
+                        </span>
+                      </div>
+                      <h2 className="text-[22px] font-bold tracking-tight">{assessment.result.deep_title}</h2>
+                      <p className="text-[15px] leading-relaxed text-[var(--i-label2)]">{assessment.result.deep_text}</p>
+
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <div className="plain-sub">
+                          <span className="badge badge-green">{t.doWeek}</span>
+                          <ul className="grid gap-2 pl-4 text-sm list-disc">
+                            {(assessment.result.do_list || []).map((line, i) => <li key={i}>{line}</li>)}
+                          </ul>
+                        </div>
+                        <div className="plain-sub">
+                          <span className="badge badge-red">{t.dontWeek}</span>
+                          <ul className="grid gap-2 pl-4 text-sm list-disc">
+                            {(assessment.result.dont_list || []).map((line, i) => <li key={i}>{line}</li>)}
+                          </ul>
                         </div>
                       </div>
 
-                      {/* 5. VIRAL NEXT STEP */}
-                      <div className="lg-well">
-                        <div className="lg-well-stage !min-h-[140px] !p-5">
-                          <LiquidPillBackdrop variant="firstglance" compact />
-                          <GlassCard live blur={3} className="relative z-10 w-full p-5 flex flex-wrap items-center justify-between gap-4">
-                            <div className="grid gap-1">
-                              <strong className="text-base">
-                                {en ? "Curious how well you sync with someone close?" : "Tò mò xem bạn & người ấy hợp nhau bao nhiêu %?"}
-                              </strong>
-                              <span className="text-xs opacity-75">
-                                {en ? "Generate a 6-char code and uncover hidden friction points." : "Tạo mã 6 ký tự trong 1 chạm và soi đúng điểm dễ va chạm."}
-                              </span>
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                              <GlassButton
-                                size="md"
-                                material="tinted"
-                                className="bg-[#0088FF] text-white"
-                                icon={<ShareIcon />}
-                                onClick={() => {
-                                  setPairPendingId(assessment.id);
-                                  setTab("match");
-                                }}
-                              >
-                                {t.invitePair}
-                              </GlassButton>
-                              <GlassButton size="md" onClick={() => setPhase("gallery")}>
-                                {en ? "Try Another App" : "Thử app khác"}
-                              </GlassButton>
-                            </div>
-                          </GlassCard>
+                      {assessment.app_key === "polarity" && (
+                        <QuadrantChart mp={assessment.result.metrics?.mp || 64} ap={assessment.result.metrics?.ap || 70} stressed={stressed} lang={lang} />
+                      )}
+                      {assessment.app_key === "mindmirror" && (
+                        <BellCurveChart score={assessment.result.metrics?.score || 84} label={`Top ${Math.max(2, 100 - (assessment.result.metrics?.score || 84))}%`} lang={lang} />
+                      )}
+                      {assessment.app_key === "mindage" && (
+                        <MindAgeBars bio={assessment.result.metrics?.bio || realAge} mental={assessment.result.metrics?.mental || 32} finAge={assessment.result.metrics?.fin_age || 30} lang={lang} />
+                      )}
+                    </section>
+                  ) : (
+                    <section className="sealed-envelope">
+                      <div className="grid gap-2">
+                        <span className="font-mono-num text-xs font-semibold uppercase tracking-wider text-[#0088FF]">
+                          {en ? "THE HIDDEN HALF · LOCKED" : "50% BẢN CHẤT ẨN · ĐANG NIÊM PHONG"}
+                        </span>
+                        <p className="serif-em text-[22px] leading-snug !text-[var(--i-label)]">
+                          “{assessment.result.cliffhanger}”
+                        </p>
+                      </div>
+
+                      <div className="sealed-lines">
+                        {getSealedPreviews(assessment.app_key, lang).map((item, idx) => (
+                          <div key={idx} className="sealed-item">
+                            <span className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--i-label2)]">
+                              {item.tag}
+                            </span>
+                            <p className="text-[15px] leading-relaxed">
+                              {item.pre}
+                              <span className="frost-word" aria-hidden="true">{item.hidden}</span>
+                              {item.post}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="grid gap-3 pt-2">
+                        <GlassSlideToConfirm
+                          size="lg"
+                          mirror
+                          fillClassName="bg-[#0088FF] text-white"
+                          pendingLabel={en ? "Breaking seal..." : "Đang mở niêm phong..."}
+                          successLabel={en ? "Checkout ready" : "Mở thanh toán"}
+                          resetAfter={1800}
+                          onConfirm={() => openPaywall(appDef.productKey, `asm:${assessment.id}`)}
+                        >
+                          {en
+                            ? `Slide to unlock hidden 50% · ${appDef.priceEn}`
+                            : `Trượt để mở 50% ẩn · ${appDef.priceVi}`}
+                        </GlassSlideToConfirm>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--i-label2)] px-1">
+                          <span>
+                            {en ? "One-time unlock · No subscription" : "Trả 1 lần duy nhất · Không tự gia hạn"}
+                          </span>
+                          <button
+                            type="button"
+                            className="font-semibold text-[#0088FF] underline underline-offset-4"
+                            onClick={() => openPaywall(appDef.productKey, `asm:${assessment.id}`)}
+                          >
+                            {t.unlockHalfBtn(en ? appDef.priceEn : appDef.priceVi)}
+                          </button>
                         </div>
                       </div>
+                    </section>
+                  )}
+
+                  {/* ACT 4: 2 QUIET FOLLOW-UP QUESTIONS */}
+                  <section className="grid gap-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold">{t.moreQTitle}</span>
+                      <span className="font-mono-num text-xs text-[var(--i-label2)]">{t.moreQPrice}</span>
                     </div>
-                  );
-                })()}
-              </section>
-            )}
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {(assessment.result.addons || []).map((ad) => (
+                        <div key={ad.index} className="plain-panel !p-5 !gap-3">
+                          <strong className="text-[15px] leading-snug">{ad.q}</strong>
+                          {ad.unlocked && ad.a ? (
+                            <p className="text-sm leading-relaxed text-[var(--i-label2)]">{ad.a}</p>
+                          ) : (
+                            <div className="pt-1 mt-auto">
+                              <GlassButton
+                                size="sm"
+                                icon={<LockIcon />}
+                                onClick={() => openPaywall("addon_question", `asm:${assessment.id}:addon:${ad.index}`)}
+                              >
+                                {t.revealAns}
+                              </GlassButton>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                </div>
+              );
+            })()}
           </>
         )}
 
         {/* TAB 2: MATCH */}
         {tab === "match" && (
-          <PairView
-            lang={lang}
-            history={history}
-            user={user}
-            initialCode={initialPairCode}
-            initialShareToken={initialPairToken}
-            pendingAssessmentId={pairPendingId}
-            onRequestUnlock={openPaywall}
-            onShowToast={(msg) => toast.success(msg)}
-            refreshSignal={pairRefresh}
-          />
+          <div className="studio-narrow">
+            <PairView
+              lang={lang}
+              history={history}
+              user={user}
+              initialCode={initialPairCode}
+              initialShareToken={initialPairToken}
+              pendingAssessmentId={pairPendingId}
+              onRequestUnlock={openPaywall}
+              onShowToast={(msg) => toast.success(msg)}
+              refreshSignal={pairRefresh}
+            />
+          </div>
         )}
 
-        {/* TAB 3: PROFILE WITH WEBGL2 SWITCH & GLASS INPUTS */}
+        {/* TAB 3: PROFILE */}
         {tab === "profile" && (
-          <div className="grid gap-6">
+          <div className="studio-narrow">
             <div className="plain-panel">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <h1 className="text-[22px] font-bold tracking-tight">{t.profileTitle}</h1>
                 {isPro ? (
                   <span className="badge badge-green">
@@ -1451,7 +1356,6 @@ export default function App() {
                     size="sm"
                     material="tinted"
                     className="bg-[#0088FF] text-white"
-                    icon={<SparkIcon />}
                     onClick={() => openPaywall("pro_unlimited", "pro_unlimited")}
                   >
                     {t.quotaCta}
@@ -1460,25 +1364,20 @@ export default function App() {
               </div>
 
               {history.length === 0 ? (
-                <div className="plain-sub">
-                  <p className="text-sm text-[var(--i-label2)]">{t.emptyHistory}</p>
-                </div>
+                <p className="text-sm text-[var(--i-label2)]">{t.emptyHistory}</p>
               ) : (
                 <div className="grid gap-3 md:grid-cols-2">
                   {history.map((item) => (
-                    <div key={item.id} className="plain-sub gap-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="badge badge-blue">{APPS[item.app_key]?.name || item.app_key}</span>
-                        <span className={`badge ${item.result.main_unlocked ? "badge-green" : "badge-neu"}`}>
-                          {item.result.main_unlocked ? t.fullOpen : "50%"}
-                        </span>
+                    <div key={item.id} className="plain-sub">
+                      <div className="flex items-center justify-between text-xs text-[var(--i-label2)]">
+                        <span className="font-semibold text-[var(--i-label)]">{APPS[item.app_key]?.name || item.app_key}</span>
+                        <span>{item.result.main_unlocked ? t.fullOpen : "50%"}</span>
                       </div>
                       <div className="flex items-baseline gap-2.5">
-                        <strong className="num text-[26px] font-bold text-[#0088FF]">{item.result.hero_num}</strong>
-                        <strong className="text-[15px]">{item.result.title}</strong>
+                        <strong className="num text-[24px] font-bold text-[#0088FF]">{item.result.hero_num}</strong>
+                        <strong className="text-sm">{item.result.title}</strong>
                       </div>
-                      <p className="text-xs leading-relaxed text-[var(--i-label2)]">{item.result.half_free}</p>
-                      <div className="flex flex-wrap gap-2 pt-1">
+                      <div className="flex flex-wrap gap-2 pt-2">
                         <GlassButton
                           size="sm"
                           material="tinted"
@@ -1511,12 +1410,7 @@ export default function App() {
 
             <div className="grid gap-5 md:grid-cols-2">
               <div className="plain-panel">
-                <h2 className="text-[17px] font-bold">{t.syncTitle}</h2>
-                <p className="text-xs text-[var(--i-label2)]">
-                  {en
-                    ? "Attach your email to restore MIRRA Pro and unlocked reports across iPhone, iPad, and desktop."
-                    : "Gắn email để đồng bộ MIRRA Pro và toàn bộ báo cáo đã mở khoá khi đổi thiết bị."}
-                </p>
+                <h2 className="text-[16px] font-bold">{t.syncTitle}</h2>
                 <GlassInput
                   size="md"
                   value={nameInput}
@@ -1535,9 +1429,9 @@ export default function App() {
                 <GlassActionButton
                   size="md"
                   material="tinted"
-                  className="bg-[#1D1D1F] text-white dark:bg-white dark:text-[#0F1422]"
-                  pendingLabel={en ? "Syncing..." : "Đang lưu..."}
-                  successLabel={en ? "Synced" : "Đã đồng bộ"}
+                  className="bg-[#111318] text-white dark:bg-white dark:text-[#0B101D]"
+                  pendingLabel={en ? "Saving..." : "Đang lưu..."}
+                  successLabel={en ? "Saved" : "Đã lưu"}
                   resetAfter={1800}
                   onAction={handleSaveProfile}
                 >
@@ -1546,10 +1440,10 @@ export default function App() {
               </div>
 
               <div className="plain-panel">
-                <div className="flex items-center justify-between gap-3 py-1">
+                <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-sm font-semibold">{t.darkMode}</div>
-                    <div className="text-xs text-[var(--i-label2)]">#0F1422 Deep Navy · WebGL2 Switch</div>
+                    <div className="text-xs text-[var(--i-label2)]">#0B101D Deep Navy</div>
                   </div>
                   <Switch
                     checked={dark}
@@ -1561,7 +1455,7 @@ export default function App() {
                   />
                 </div>
 
-                <div className="flex items-center justify-between gap-3 pt-3 border-t border-[var(--i-sep)]">
+                <div className="flex items-center justify-between gap-3 pt-4 border-t border-[var(--i-sep)]">
                   <span className="text-sm font-semibold">{t.language}</span>
                   <GlassTabs
                     aria-label="Language"
@@ -1575,35 +1469,21 @@ export default function App() {
                   />
                 </div>
 
-                <div className="flex items-center justify-between gap-3 pt-3 border-t border-[var(--i-sep)]">
-                  <span className="text-sm text-[var(--i-label2)]">AI Engine</span>
-                  <span className={`badge ${capabilities.ai_mode === "gemini_live" ? "badge-green" : "badge-blue"}`}>
-                    <span className="dot" />
-                    {capabilities.ai_mode === "gemini_live" ? `Gemini (${capabilities.ai_model})` : "MIRRA Core"}
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--i-sep)]">
-                  <span className="text-sm text-[var(--i-label2)]">Payments</span>
-                  <div className="flex items-center gap-2">
-                    <span className={`badge ${(capabilities.stripe_live || capabilities.payos_live) ? "badge-green" : "badge-orange"}`}>
-                      <span className="dot" />
-                      {capabilities.stripe_live || capabilities.payos_live ? "Live" : "Sandbox"}
-                    </span>
-                    {!capabilities.stripe_live && !capabilities.payos_live && (
-                      <GlassButton
-                        size="sm"
-                        onClick={() => {
-                          localStorage.removeItem("mirra_edge_state_v1");
-                          localStorage.removeItem("mirra_device_token");
-                          window.location.reload();
-                        }}
-                      >
-                        {en ? "Reset Demo" : "Reset thử lại"}
-                      </GlassButton>
-                    )}
+                {!capabilities.stripe_live && !capabilities.payos_live && (
+                  <div className="flex items-center justify-between gap-3 pt-4 border-t border-[var(--i-sep)]">
+                    <span className="text-xs text-[var(--i-label2)]">Sandbox Mode</span>
+                    <GlassButton
+                      size="sm"
+                      onClick={() => {
+                        localStorage.removeItem("mirra_edge_state_v1");
+                        localStorage.removeItem("mirra_device_token");
+                        window.location.reload();
+                      }}
+                    >
+                      {en ? "Reset Demo" : "Reset thử lại"}
+                    </GlassButton>
                   </div>
-                </div>
+                )}
               </div>
             </div>
           </div>
@@ -1621,7 +1501,6 @@ export default function App() {
         />
       </nav>
 
-      {/* CHECKOUT SHEET */}
       <PaywallSheet
         open={paywall.open}
         onClose={() => setPaywall((p) => ({ ...p, open: false }))}
@@ -1633,7 +1512,6 @@ export default function App() {
         onUnlocked={handleOrderUnlocked}
       />
 
-      {/* REAL WEBGL2 LIQUID GLASS TOASTER */}
       <GlassToaster side="bottom" align="end" />
     </>
   );

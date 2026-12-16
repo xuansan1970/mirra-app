@@ -4,7 +4,7 @@ import { APPS, DAILY_MOODS, UI } from "../data/appsData";
 import { copyText } from "../lib/clipboard";
 import { downloadDnaCardPng } from "../lib/storyExport";
 import { AppGlyph, CheckIcon, CopyIcon, DnaIcon, DownloadIcon, ImageIcon, PrintIcon, PulseIcon } from "./Icons";
-import { GlassButtonGroup } from "./GlassPrimitives";
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from "./GlassPrimitives";
 import { IdentityRadarChart, PulseTimeline } from "./Visuals";
 
 export function SynthesisView({
@@ -145,38 +145,50 @@ export function SynthesisView({
 
           {completedCount > 0 && (
             <div className="btn-row no-print">
-              <button type="button" className="btn btn-sm btn-pri" data-glass="tinted" data-glass-pull="1" onClick={copyBlueprint}>
-                {copied ? <CheckIcon /> : <CopyIcon />}
+              <GlassButton
+                material="tinted"
+                size="sm"
+                className="bg-[#3291ff] text-white"
+                icon={copied ? <CheckIcon /> : <CopyIcon />}
+                iconPosition="start"
+                onClick={copyBlueprint}
+              >
                 {copied ? t.copied : t.copyResult}
-              </button>
-              <GlassButtonGroup>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    downloadDnaCardPng(synthesis, dark, "story");
-                    onShowToast?.(en ? "Saved DNA Story 9:16." : "Đã tải ảnh DNA Story 9:16.");
-                  }}
-                >
-                  <DownloadIcon />
-                  {t.saveStory}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    downloadDnaCardPng(synthesis, dark, "square");
-                    onShowToast?.(en ? "Saved DNA Card 1:1." : "Đã tải ảnh DNA 1:1.");
-                  }}
-                >
-                  <ImageIcon />
-                  {t.saveSquare}
-                </button>
-                <button type="button" className="btn btn-sm" onClick={() => window.print()}>
-                  <PrintIcon />
-                  {t.printPdf}
-                </button>
-              </GlassButtonGroup>
+              </GlassButton>
+              <div className="export-group-wrap">
+                <GlassButtonGroup size="sm" material="clear" aria-label={en ? "Export DNA" : "Xuất bản đồ DNA"}>
+                  <GlassButtonGroupItem
+                    onClick={() => {
+                      downloadDnaCardPng(synthesis, dark, "story");
+                      onShowToast?.(en ? "Saved DNA Story 9:16." : "Đã tải ảnh DNA Story 9:16.");
+                    }}
+                  >
+                    <DownloadIcon />
+                    <span>
+                      <span className="hidden sm:inline">Story </span>9:16
+                    </span>
+                  </GlassButtonGroupItem>
+                  <GlassButtonGroupSeparator />
+                  <GlassButtonGroupItem
+                    onClick={() => {
+                      downloadDnaCardPng(synthesis, dark, "square");
+                      onShowToast?.(en ? "Saved DNA Card 1:1." : "Đã tải ảnh DNA 1:1.");
+                    }}
+                  >
+                    <ImageIcon />
+                    <span>
+                      <span className="hidden sm:inline">{en ? "Card " : "Ảnh "}</span>1:1
+                    </span>
+                  </GlassButtonGroupItem>
+                  <GlassButtonGroupSeparator />
+                  <GlassButtonGroupItem onClick={() => window.print()}>
+                    <PrintIcon />
+                    <span>
+                      <span className="hidden sm:inline">{en ? "Print " : "In "}</span>PDF
+                    </span>
+                  </GlassButtonGroupItem>
+                </GlassButtonGroup>
+              </div>
             </div>
           )}
         </div>

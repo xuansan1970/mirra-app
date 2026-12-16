@@ -1,4 +1,4 @@
-const CACHE = "mirra-shell-v5";
+const CACHE = "mirra-shell-v6";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();

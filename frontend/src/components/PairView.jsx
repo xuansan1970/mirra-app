@@ -1,25 +1,36 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../lib/api";
-import { UI } from "../data/appsData";
+import { APPS, SAMPLE_PERSONAS, UI } from "../data/appsData";
+import { buildAppUrl, copyText } from "../lib/clipboard";
+import { downloadPairStoryPng } from "../lib/storyExport";
+import {
+  AlertIcon,
+  CheckIcon,
+  CopyIcon,
+  DownloadIcon,
+  LinkIcon,
+  LockIcon,
+  MatchIcon
+} from "./Icons";
 import {
   GlassActionButton,
   GlassButton,
-  GlassCard,
-  GlassCounter
-} from "@/components/liquid-glass";
-import { GlassInput } from "@/components/liquid-glass/glass-input";
-import { AlertIcon, CheckIcon, CopyIcon, LockIcon, MatchIcon, ShareIcon } from "./Icons";
-import { LiquidPillBackdrop } from "./LiquidBackdrop";
+  GlassCounter,
+  GlassSlideToConfirm
+} from "./GlassPrimitives";
+import { MatchSyncRing } from "./Visuals";
 
 export function PairView({
   lang = "vi",
+  dark = false,
   history = [],
+  pairs = { invites: [], matches: [] },
   user = null,
   initialCode = "",
-  initialShareToken = "",
   pendingAssessmentId = "",
   onRequestUnlock,
   onShowToast,
+  onPairsChanged,
   refreshSignal = 0
 }) {
   const t = UI[lang];
@@ -27,9 +38,9 @@ export function PairView({
   const [selectedId, setSelectedId] = useState(pendingAssessmentId || history[0]?.id || "");
   const [hostName, setHostName] = useState(user?.display_name || "");
   const [createdCode, setCreatedCode] = useState("");
-  const [createdToken, setCreatedToken] = useState("");
   const [joinCode, setJoinCode] = useState(initialCode || "");
   const [guestName, setGuestName] = useState("");
+  const [samplePersona, setSamplePersona] = useState("resonator");
   const [matchResult, setMatchResult] = useState(null);
   const [activePairCode, setActivePairCode] = useState(initialCode || "");
   const [busy, setBusy] = useState(false);
@@ -49,22 +60,28 @@ export function PairView({
     if (initialCode) {
       setJoinCode(initialCode);
       setActivePairCode(initialCode);
-      api.getPair(initialCode, initialShareToken).then((res) => {
-        if (res.match) setMatchResult(res.match);
-      }).catch(() => {});
+      api
+        .getPair(initialCode)
+        .then((res) => {
+          if (res.match) setMatchResult(res.match);
+        })
+        .catch(() => {});
     }
-  }, [initialCode, initialShareToken]);
+  }, [initialCode]);
 
   useEffect(() => {
     if (refreshSignal > 0 && activePairCode) {
-      api.getPair(activePairCode).then((res) => {
-        if (res.match) setMatchResult(res.match);
-      }).catch(() => {});
+      api
+        .getPair(activePairCode)
+        .then((res) => {
+          if (res.match) setMatchResult(res.match);
+        })
+        .catch(() => {});
     }
   }, [refreshSignal, activePairCode]);
 
-  function copyWithFeedback(text, key) {
-    navigator.clipboard?.writeText(text).catch(() => {});
+  async function copyWithFeedback(text, key) {
+    await copyText(text);
     setCopiedKey(key);
     onShowToast?.(t.copied);
     setTimeout(() => setCopiedKey(""), 2000);
@@ -72,19 +89,26 @@ export function PairView({
 
   async function handleCreateInvite() {
     if (!selectedId) {
-      const msg = en ? "Complete at least 1 assessment in Explore first." : "Hoàn thành ít nhất 1 bài đo ở tab Khám phá trước.";
-      setErr(msg);
-      throw new Error(msg);
+      setErr(en ? "Complete at least 1 assessment in Explore first." : "Hoàn thành ít nhất 1 bài đo ở tab Khám phá trước.");
+      return;
     }
     setErr("");
-    const res = await api.createPair({
-      assessment_id: selectedId,
-      host_name: hostName.trim() || (en ? "You" : "Bạn")
-    });
-    setCreatedCode(res.code);
-    setCreatedToken(res.share_token || "");
-    setJoinCode(res.code);
-    setActivePairCode(res.code);
+    setBusy(true);
+    try {
+      const res = await api.createPair({
+        assessment_id: selectedId,
+        host_name: hostName.trim() || (en ? "You" : "Bạn")
+      });
+      setCreatedCode(res.code);
+      setJoinCode(res.code);
+      setActivePairCode(res.code);
+      onPairsChanged?.();
+      onShowToast?.(en ? `Invite code ${res.code} created` : `Đã tạo mã mời ${res.code}`);
+    } catch (e) {
+      setErr(e.message || (en ? "Could not create invite code." : "Không thể tạo mã mời."));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleJoin(useSample = false) {
@@ -96,15 +120,20 @@ export function PairView({
     setErr("");
     setBusy(true);
     try {
+      const personaObj = SAMPLE_PERSONAS[lang].find((p) => p.key === samplePersona);
       const res = await api.joinPair(clean, {
-        assessment_id: useSample ? null : (selectedId || null),
-        guest_name: guestName.trim() || (useSample ? (en ? "Sample Partner" : "Hồ sơ mẫu") : (en ? "Partner" : "Người ấy")),
+        assessment_id: useSample ? null : selectedId || null,
+        guest_name:
+          guestName.trim() ||
+          (useSample ? personaObj?.label || (en ? "Sample Partner" : "Hồ sơ mẫu") : en ? "Partner" : "Người ấy"),
         use_sample: useSample,
-        share_token: createdToken || initialShareToken || "",
+        sample_persona: samplePersona,
         lang
       });
       setActivePairCode(res.code);
       setMatchResult(res.match);
+      onPairsChanged?.();
+      onShowToast?.(en ? "Compatibility report ready." : "Đã hoàn thành đối chiếu Hợp đôi.");
     } catch (e) {
       setErr(e.message || "Error");
     } finally {
@@ -112,69 +141,78 @@ export function PairView({
     }
   }
 
-  const baseHref = `${window.location.origin}${window.location.pathname}`;
-  const inviteUrl = createdCode
-    ? `${baseHref}?pair=${createdCode}${createdToken ? `&d=${encodeURIComponent(createdToken)}` : ""}`
-    : "";
+  const inviteUrl = createdCode ? buildAppUrl({ pair: createdCode }) : "";
+  const savedMatches = pairs?.matches || [];
+  const matchScoreNum = Number(matchResult?.score || 0);
 
   return (
-    <div className="grid gap-6">
-      <div className="plain-panel">
-        <div className="flex items-center gap-3">
-          <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#0088FF] text-white [&_svg]:size-5">
+    <div className="stack-lg">
+      <section className="card rail-frame">
+        <span className="rivet rivet-tl" aria-hidden="true" />
+        <span className="rivet rivet-tr" aria-hidden="true" />
+        <span className="rivet rivet-bl" aria-hidden="true" />
+        <span className="rivet rivet-br" aria-hidden="true" />
+
+        <div className="row">
+          <div className="ic-box ic-box-solid">
             <MatchIcon />
           </div>
-          <div>
-            <h1 className="text-[22px] leading-tight font-bold tracking-tight">{t.matchTitle}</h1>
-            <p className="text-sm text-[var(--i-label2)] mt-0.5">{t.matchSub}</p>
+          <div className="stack-xs">
+            <h1 className="t-h1">{t.matchTitle}</h1>
+            <p className="t-sm">{t.matchSub}</p>
           </div>
         </div>
 
         {err && (
-          <div className="error-box">
+          <div className="error-box" role="alert">
             <AlertIcon />
             <span>{err}</span>
           </div>
         )}
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid g2">
           {/* 1. Create Code */}
-          <div className="plain-sub gap-3">
-            <strong className="text-[15px]">{en ? "1. Create Your Invite Code" : "1. Tạo mã mời từ hồ sơ của bạn"}</strong>
+          <div className="card-soft stack-sm align-start">
+            <strong className="t-h3">{en ? "1. Create Your Invite Code" : "1. Tạo mã mời từ hồ sơ của bạn"}</strong>
             {history.length === 0 ? (
-              <p className="text-xs text-[var(--i-label2)]">
-                {en ? "Run any assessment in Explore first so MIRRA has your profile." : "Hoàn thành 1 bài đo ở tab Khám phá để hệ thống có dữ liệu hồ sơ."}
+              <p className="t-xs">
+                {en
+                  ? "Run any assessment in Explore first so MIRRA has your profile."
+                  : "Hoàn thành 1 bài đo ở tab Khám phá để hệ thống có dữ liệu hồ sơ của bạn."}
               </p>
             ) : (
               <>
-                <div className="grid gap-1.5">
-                  <label className="text-xs font-semibold text-[var(--i-label2)]">
+                <div className="stack-xs">
+                  <label className="t-label" htmlFor="pair-select-asm">
                     {en ? "Select saved profile" : "Chọn hồ sơ của bạn"}
                   </label>
-                  <select className="select-field" value={selectedId} onChange={(e) => setSelectedId(e.target.value)}>
+                  <select
+                    id="pair-select-asm"
+                    className="input"
+                    value={selectedId}
+                    onChange={(e) => setSelectedId(e.target.value)}
+                  >
                     {history.map((h) => (
                       <option key={h.id} value={h.id}>
-                        {h.app_key.toUpperCase()} · {h.result.hero_num} — {h.result.title}
+                        {APPS[h.app_key]?.name || h.app_key} · {h.result.hero_num} — {h.result.title}
                       </option>
                     ))}
                   </select>
                 </div>
 
-                <GlassInput
-                  size="md"
+                <input
+                  className="input"
                   value={hostName}
-                  onValueChange={setHostName}
-                  placeholder={en ? "Your nickname (e.g. Alex)" : "Tên gọi của bạn (ví dụ: San)"}
-                  clearLabel={en ? "Clear name" : "Xoá tên"}
+                  maxLength={28}
+                  onChange={(e) => setHostName(e.target.value)}
+                  placeholder={en ? "Your nickname (e.g. San)" : "Tên gọi của bạn (ví dụ: San)"}
                 />
 
                 <GlassActionButton
-                  size="md"
-                  material="tinted"
-                  className="bg-[#0088FF] text-white"
-                  pendingLabel={en ? "Generating..." : "Đang tạo mã..."}
-                  successLabel={en ? "Code created" : "Đã tạo mã"}
-                  resetAfter={1800}
+                  tone="cobalt"
+                  disabled={busy}
+                  pendingLabel={en ? "Creating..." : "Đang tạo mã..."}
+                  successLabel={en ? "Created" : "Đã tạo mã"}
                   onAction={handleCreateInvite}
                 >
                   {t.createCode}
@@ -183,22 +221,24 @@ export function PairView({
             )}
 
             {createdCode && (
-              <div className="grid gap-2.5 pt-1">
+              <div className="stack-sm">
                 <div className="code-display">{createdCode}</div>
-                <div className="flex flex-wrap gap-2">
+                <div className="btn-row">
                   <GlassButton
                     size="sm"
                     icon={copiedKey === "code" ? <CheckIcon /> : <CopyIcon />}
+                    iconPosition="start"
                     onClick={() => copyWithFeedback(createdCode, "code")}
                   >
-                    {copiedKey === "code" ? t.copied : (en ? "Copy Code" : "Chép mã")}
+                    {copiedKey === "code" ? t.copied : en ? "Copy Code" : "Chép mã"}
                   </GlassButton>
                   <GlassButton
                     size="sm"
-                    icon={copiedKey === "link" ? <CheckIcon /> : <ShareIcon />}
+                    icon={copiedKey === "link" ? <CheckIcon /> : <LinkIcon />}
+                    iconPosition="start"
                     onClick={() => copyWithFeedback(inviteUrl, "link")}
                   >
-                    {copiedKey === "link" ? t.copied : (en ? "Copy Link" : "Chép link gửi bạn")}
+                    {copiedKey === "link" ? t.copied : en ? "Copy Invite Link" : "Chép link gửi bạn"}
                   </GlassButton>
                 </div>
               </div>
@@ -206,28 +246,46 @@ export function PairView({
           </div>
 
           {/* 2. Join Code */}
-          <div className="plain-sub gap-3">
-            <strong className="text-[15px]">{t.joinCodeTitle}</strong>
-            <GlassInput
-              size="md"
+          <div className="card-soft stack-sm align-start">
+            <strong className="t-h3">{t.joinCodeTitle}</strong>
+
+            <input
+              className="input input-code"
               value={joinCode}
-              onValueChange={(v) => setJoinCode(v.toUpperCase())}
-              placeholder="MRXXXX"
               maxLength={10}
-              clearLabel={en ? "Clear code" : "Xoá mã"}
+              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+              placeholder="MRXXXX"
             />
-            <GlassInput
-              size="md"
+            <input
+              className="input"
               value={guestName}
-              onValueChange={setGuestName}
+              maxLength={28}
+              onChange={(e) => setGuestName(e.target.value)}
               placeholder={en ? "Second person's name" : "Tên người ghép cùng (ví dụ: Minh)"}
-              clearLabel={en ? "Clear guest" : "Xoá tên"}
             />
-            <div className="flex flex-wrap gap-2">
+
+            <div className="stack-xs">
+              <span className="t-xs">{en ? "Sample reference persona (optional):" : "Chọn mẫu đối chiếu nhanh (tuỳ chọn):"}</span>
+              <div className="persona-chips">
+                {SAMPLE_PERSONAS[lang].map((p) => (
+                  <button
+                    key={p.key}
+                    type="button"
+                    className="chip-btn"
+                    aria-pressed={samplePersona === p.key}
+                    onClick={() => setSamplePersona(p.key)}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="btn-row">
               <GlassButton
-                size="md"
                 material="tinted"
-                className="bg-[#1D1D1F] text-white dark:bg-white dark:text-[#0F1422]"
+                size="md"
+                className="bg-[#3291ff] text-white"
                 disabled={busy || !joinCode.trim()}
                 onClick={() => handleJoin(false)}
               >
@@ -241,84 +299,156 @@ export function PairView({
                 {t.trySampleMatch}
               </GlassButton>
             </div>
-            <p className="text-xs text-[var(--i-label2)]">
-              {en
-                ? "Tip: Generate your code on the left, then tap 'Instant Match' to preview compatibility."
-                : "Mẹo: Tạo mã ở khung bên trái rồi bấm 'Ghép nhanh với mẫu đối chiếu' để xem ngay kết quả."}
-            </p>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* MATCH RESULT WITH REFRACTING LIQUID GLASS HERO */}
+      {/* MATCH REPORT */}
       {matchResult && (
-        <div className="plain-panel">
-          <div className="lg-well">
-            <div className="lg-well-stage-tall">
-              <LiquidPillBackdrop variant="polarity" />
-              <GlassCard live blur={3} className="relative z-10 w-full max-w-[540px] p-6 grid gap-3 text-center justify-items-center">
-                <span className="badge badge-green">
-                  <span className="dot" />
-                  {en ? `Match Report · ${activePairCode}` : `Kết quả Hợp Đôi · ${activePairCode}`}
-                </span>
-                <div className="text-[54px] leading-none font-bold tracking-tight">
-                  <GlassCounter value={Number(matchResult.score || 85)} />
+        <section className="card rail-frame">
+          <span className="rivet rivet-tl" aria-hidden="true" />
+          <span className="rivet rivet-tr" aria-hidden="true" />
+          <span className="rivet rivet-bl" aria-hidden="true" />
+          <span className="rivet rivet-br" aria-hidden="true" />
+
+          <div className="row-between">
+            <span className="badge badge-green">
+              <span className="dot" />
+              {en ? `Match Report · ${activePairCode}` : `Kết quả Hợp Đôi · ${activePairCode}`}
+            </span>
+            <GlassButton
+              size="sm"
+              icon={<DownloadIcon />}
+              iconPosition="start"
+              onClick={() => {
+                downloadPairStoryPng(matchResult, activePairCode, dark);
+                onShowToast?.(en ? "Saved Match Story 9:16 PNG" : "Đã tải ảnh Story Hợp đôi 9:16");
+              }}
+            >
+              {t.saveStory}
+            </GlassButton>
+          </div>
+
+          <div className="lg-stage-well">
+            <div className="hero-split">
+              <div className="stack-sm">
+                <div className="t-score-xl num">
+                  <GlassCounter value={matchScoreNum} />
                   <span>%</span>
                 </div>
-                <strong className="text-lg">
+                <h2 className="t-h1">
                   {matchResult.host_name} × {matchResult.guest_name}
-                </strong>
-                <p className="text-sm opacity-80 max-w-md">{matchResult.strength}</p>
-              </GlassCard>
+                </h2>
+                <p className="t-body">{matchResult.strength}</p>
+              </div>
+              <MatchSyncRing score={matchScoreNum} />
             </div>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-2">
-            <div className="plain-sub">
-              <span className="text-xs font-semibold text-[var(--i-label2)]">{matchResult.host_name}</span>
-              <strong>{matchResult.host_title}</strong>
+          <div className="grid g2">
+            <div className="card-soft">
+              <span className="t-xs">{matchResult.host_name}</span>
+              <strong className="t-h3">{matchResult.host_title}</strong>
             </div>
-            <div className="plain-sub">
-              <span className="text-xs font-semibold text-[var(--i-label2)]">{matchResult.guest_name}</span>
-              <strong>{matchResult.guest_title}</strong>
+            <div className="card-soft">
+              <span className="t-xs">{matchResult.guest_name}</span>
+              <strong className="t-h3">{matchResult.guest_title}</strong>
             </div>
           </div>
 
           <div className="cliffhanger">{matchResult.conflict_teaser}</div>
 
           {matchResult.deep_unlocked && matchResult.conflict_deep ? (
-            <div className="vault-open">
+            <div className="card-success">
               <span className="badge badge-green">
                 <span className="dot" />
                 {en ? "Hidden Conflict Radar · Unlocked" : "Điểm dễ va chạm nhất · Đã mở khoá"}
               </span>
-              <p className="text-[15px] leading-relaxed">{matchResult.conflict_deep}</p>
+              <p className="t-body-strong">{matchResult.conflict_deep}</p>
             </div>
           ) : (
             <div className="blur-gate">
-              <strong className="text-base">
-                {en ? "Hidden Conflict Trigger & Reset Rule" : "Chủ đề dễ gây cãi nhau nhất & Luật hạ nhiệt"}
-              </strong>
+              <div className="row-between">
+                <strong className="t-h3">
+                  {en ? "Hidden Conflict Trigger & Cooldown Rule" : "Chủ đề dễ gây cãi nhau nhất & Luật hạ nhiệt"}
+                </strong>
+                <span className="badge badge-orange">{en ? "Locked" : "Đang khoá"}</span>
+              </div>
               <div className="blur-wrap">
                 <div className="blur-txt" aria-hidden="true">
-                  <p>Under deadline or money pressure, one partner pushes for instant closure while the other withdraws to process privately.</p>
-                  <p>Without a shared cooldown rule, small disagreements escalate into repeating patterns within six months.</p>
+                  <p>{en ? "Under deadline or financial stress, one partner demands immediate closure while the other needs 20 minutes of quiet space before speaking." : t.blurPreviewPairVi}</p>
+                  <p>{en ? "Without a shared cooldown phrase, minor disagreements replay every quarter." : t.blurPreviewPairVi}</p>
                 </div>
                 <div className="blur-cta">
+                  <div className="w-full max-w-[320px]">
+                    <GlassSlideToConfirm
+                      size="md"
+                      mirror
+                      fillClassName="bg-[#3291ff] text-white"
+                      pendingLabel={en ? "Opening checkout..." : "Đang mở thanh toán..."}
+                      successLabel={en ? "Ready" : "Sẵn sàng"}
+                      resetAfter={1400}
+                      onConfirm={() => onRequestUnlock("pair_deep", `pair:${activePairCode}`)}
+                    >
+                      {en ? "Slide to unlock · $1.49" : "Trượt để mở va chạm · 29.000 ₫"}
+                    </GlassSlideToConfirm>
+                  </div>
                   <GlassButton
-                    size="lg"
+                    size="sm"
                     material="tinted"
-                    className="bg-[#0088FF] text-white"
+                    className="bg-[#3291ff] text-white"
                     icon={<LockIcon />}
+                    iconPosition="start"
                     onClick={() => onRequestUnlock("pair_deep", `pair:${activePairCode}`)}
                   >
-                    {en ? "Unlock Conflict Radar · $1.49" : "Mở chủ đề dễ va chạm · 29.000 ₫"}
+                    {en ? "Unlock Conflict Radar · $1.49" : "Mở điểm va chạm · 29.000 ₫"}
                   </GlassButton>
                 </div>
               </div>
             </div>
           )}
-        </div>
+        </section>
+      )}
+
+      {/* MATCH HISTORY */}
+      {savedMatches.length > 0 && (
+        <section className="card rail-frame">
+          <span className="rivet rivet-tl" aria-hidden="true" />
+          <span className="rivet rivet-tr" aria-hidden="true" />
+          <span className="rivet rivet-bl" aria-hidden="true" />
+          <span className="rivet rivet-br" aria-hidden="true" />
+          <div className="row-between">
+            <h2 className="t-h2">{en ? "Recent Compatibility Matches" : "Lịch sử đối chiếu Hợp đôi"}</h2>
+            <span className="badge badge-neu num">{savedMatches.length}</span>
+          </div>
+          <div className="stack-xs">
+            {savedMatches.map((m) => {
+              const selected = matchResult && activePairCode === m.invite_code && matchResult.guest_name === m.guest_name;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  className="match-history-item"
+                  aria-selected={Boolean(selected)}
+                  onClick={() => {
+                    setActivePairCode(m.invite_code);
+                    setMatchResult(m.match);
+                  }}
+                >
+                  <div className="stack-xs grow-min0">
+                    <strong className="t-sm ink-strong truncate">
+                      {m.host_name} × {m.guest_name}
+                    </strong>
+                    <span className="t-xs mono">
+                      {m.invite_code} · {String(m.created_at || "").slice(0, 16)}
+                    </span>
+                  </div>
+                  <span className="badge badge-blue num">{m.match?.score || 0}%</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
       )}
     </div>
   );

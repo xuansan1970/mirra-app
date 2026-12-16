@@ -481,7 +481,7 @@ export function ProfileView({
                 <strong className="t-sm ink-strong">{t.darkMode}</strong>
                 <span className="t-xs">{dark ? "Obsidian #08090a" : "Porcelain #fbfbfc"}</span>
               </div>
-              <GlassSwitch checked={dark} onChange={onToggleDark} ariaLabel={t.darkMode} />
+              <GlassSwitch checked={dark} onChange={onToggleDark} ariaLabel={t.darkMode} dark={dark} />
             </div>
             <div className="ios-row">
               <strong className="t-sm ink-strong">{t.language}</strong>

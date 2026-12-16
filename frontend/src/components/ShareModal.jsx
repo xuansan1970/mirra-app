@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { APPS } from "../data/appsData";
 import { CloseIcon, SparkIcon } from "./Icons";
+import { GlassButton } from "./GlassPrimitives";
 import { BentoGrid } from "./Visuals";
 
 export function ShareModal({ shareData, lang = "vi", onClose, onTryApp }) {
@@ -31,7 +32,8 @@ export function ShareModal({ shareData, lang = "vi", onClose, onTryApp }) {
       }}
     >
       <div className={`sheet tone-${appDef?.tone || "cobalt"}`}>
-        <div className="sheet-grab" />
+        <div className="sheet-scroll">
+          <div className="sheet-grab" />
         <div className="sheet-hd">
           <span className="badge badge-lens">
             <span className="dot" />
@@ -52,14 +54,17 @@ export function ShareModal({ shareData, lang = "vi", onClose, onTryApp }) {
 
         <BentoGrid items={(r.bento || []).slice(0, 4)} />
 
-        <button
-          type="button"
-          className="btn btn-lg btn-pri btn-full"
+        <GlassButton
+          material="tinted"
+          size="lg"
+          className="w-full justify-center bg-[#3291ff] text-white"
+          icon={<SparkIcon />}
+          iconPosition="start"
           onClick={() => onTryApp(shareData.app_key)}
         >
-          <SparkIcon />
           {en ? `Measure Your ${appName} Score (30s)` : `Đo ngay kết quả ${appName} của bạn (30 giây)`}
-        </button>
+        </GlassButton>
+        </div>
       </div>
     </div>,
     document.body
