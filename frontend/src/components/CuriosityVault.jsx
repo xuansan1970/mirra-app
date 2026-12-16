@@ -293,7 +293,7 @@ export function CuriosityVault({
               watermark={`0${cardIdx + 1}`}
             />
 
-            <GlassCard live blur={3} className="relative z-10 w-full min-w-0 max-w-full p-5 sm:p-8 grid gap-5">
+            <GlassCard live blur={3} className="relative z-10 w-full min-w-0 max-w-full p-5 sm:p-8 grid grid-cols-[minmax(0,1fr)] gap-5">
               {/* Deck Header Controls */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -549,7 +549,7 @@ export function CuriosityVault({
             <div className="result-stage !p-6 sm:!p-8">
               <AmbientAurora variant="genius" dark={dark} watermark={String(rapidIdx + 1).padStart(2, "0")} />
 
-              <GlassCard live blur={3} className="relative z-10 w-full min-w-0 max-w-full p-5 sm:p-7 grid gap-5">
+              <GlassCard live blur={3} className="relative z-10 w-full min-w-0 max-w-full p-5 sm:p-7 grid grid-cols-[minmax(0,1fr)] gap-5">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-mono-num font-semibold uppercase tracking-wider opacity-70">
                     {en ? `1-SEC INSTINCT · ${rapidIdx + 1}/${RAPID_DILEMMAS.length}` : `PHẢN XẠ 1 GIÂY · ${rapidIdx + 1}/${RAPID_DILEMMAS.length}`}

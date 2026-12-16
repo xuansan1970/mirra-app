@@ -1000,7 +1000,11 @@ export default function App() {
                       <span className="serif-em">{heroInfo[lang].em}</span>
                       {heroInfo[lang].post}
                     </h1>
-                    <p className="hero-lead">{heroInfo[lang].lead}</p>
+                    <p className="hero-lead">
+                      {activeApp !== "firstglance" && quizDepth === 12
+                        ? heroInfo[lang].lead.replace(/^6 /, "12 ")
+                        : heroInfo[lang].lead}
+                    </p>
                     <div className="flex flex-wrap items-center gap-4 pt-2">
                       <GlassActionButton
                         size="lg"
@@ -1445,7 +1449,7 @@ export default function App() {
                   <section className="result-stage">
                     <AmbientAurora variant={auroraKey} dark={dark} watermark={hero.num !== null ? String(hero.num) : ""} />
 
-                    <GlassCard live blur={3} className="relative z-10 w-full min-w-0 max-w-full p-5 sm:p-9 grid gap-5">
+                    <GlassCard live blur={3} className="relative z-10 w-full min-w-0 max-w-full p-5 sm:p-9 grid grid-cols-[minmax(0,1fr)] gap-5">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <span className="font-mono-num text-xs font-semibold uppercase tracking-wider opacity-65">
                           {isPolStressed
@@ -1544,9 +1548,9 @@ export default function App() {
                         );
                       })()}
 
-                      <div className="pt-2 flex flex-wrap items-center justify-between gap-3 max-w-full no-print">
-                        <div className="max-w-full overflow-x-auto">
-                          <GlassButtonGroup aria-label="Share" size="md">
+                      <div className="pt-2 flex flex-wrap items-center justify-between gap-3 max-w-full min-w-0 no-print">
+                        <div className="max-w-full min-w-0 overflow-x-auto">
+                          <GlassButtonGroup aria-label="Share" size="sm">
                           <GlassButtonGroupItem
                             onClick={() => {
                               downloadStoryPng(assessment.result, appDef.name, dark, "story");
@@ -1554,7 +1558,7 @@ export default function App() {
                             }}
                           >
                             <DownloadIcon />
-                            <span>{t.saveStory}</span>
+                            <span>9:16</span>
                           </GlassButtonGroupItem>
                           <GlassButtonGroupSeparator />
                           <GlassButtonGroupItem
@@ -1564,12 +1568,12 @@ export default function App() {
                             }}
                           >
                             <ImageIcon />
-                            <span>{t.saveSquare}</span>
+                            <span>1:1</span>
                           </GlassButtonGroupItem>
                           <GlassButtonGroupSeparator />
                           <GlassButtonGroupItem onClick={() => window.print()}>
                             <PrintIcon />
-                            <span>{t.printPdf}</span>
+                            <span>PDF</span>
                           </GlassButtonGroupItem>
                           <GlassButtonGroupSeparator />
                           <GlassButtonGroupItem onClick={() => copySummary(assessment)}>

@@ -113,7 +113,7 @@ export function SynthesisView({
       <section className="result-stage">
         <AmbientAurora variant="dna" dark={dark} watermark={completedCount > 0 ? String(synthesis?.overall_index || "") : "DNA"} />
 
-        <GlassCard live blur={3} className="relative z-10 w-full min-w-0 max-w-full p-5 sm:p-8 grid gap-5">
+        <GlassCard live blur={3} className="relative z-10 w-full min-w-0 max-w-full p-5 sm:p-8 grid grid-cols-[minmax(0,1fr)] gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="font-mono-num text-xs font-semibold uppercase tracking-wider opacity-70">
