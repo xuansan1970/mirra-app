@@ -17,6 +17,10 @@ let backendPromise = null;
 
 function hasLiveBackend() {
   if (backendPromise) return backendPromise;
+  if (!API_BASE && typeof window !== "undefined" && window.location.hostname.endsWith(".github.io")) {
+    backendPromise = Promise.resolve(false);
+    return backendPromise;
+  }
   backendPromise = (async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1400);

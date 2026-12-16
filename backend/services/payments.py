@@ -1,11 +1,13 @@
 from __future__ import annotations
 import hashlib
 import hmac
+import re
 import secrets
 import time
 import httpx
 from typing import Any
 from ..config import (
+    ALLOW_SANDBOX_CONFIRM,
     APP_BASE_URL,
     PRICING,
     STRIPE_SECRET_KEY,
@@ -14,13 +16,65 @@ from ..config import (
     PAYOS_API_KEY,
     PAYOS_CHECKSUM_KEY,
 )
-from ..database import get_conn, grant_entitlement, now_vn
+from ..database import get_assessment, get_conn, grant_entitlement, now_vn
+
+_ADDON_RE = re.compile(r"^asm:([a-zA-Z0-9_]+):addon:([01])$")
+_ASM_RE = re.compile(r"^asm:([a-zA-Z0-9_]+)$")
+_PAIR_RE = re.compile(r"^pair:([A-Z0-9]{4,12})$")
 
 
 def _payos_signature(data: dict[str, Any], checksum_key: str) -> str:
     sorted_keys = sorted(data.keys())
     raw = "&".join(f"{k}={data[k]}" for k in sorted_keys)
     return hmac.new(checksum_key.encode("utf-8"), raw.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _validate_scope_for_product(user_id: str, product_key: str, scope_key: str) -> str:
+    """Prevents privilege escalation (e.g., paying 25k addon price for pro_unlimited scope)."""
+    if product_key not in PRICING:
+        raise ValueError("Gói sản phẩm không hợp lệ.")
+    clean_scope = (scope_key or "").strip()
+    spec = PRICING[product_key]
+
+    if product_key == "pro_unlimited":
+        if clean_scope != "pro_unlimited":
+            raise ValueError("Phạm vi mở khoá không khớp với MIRRA Pro.")
+        return clean_scope
+
+    if product_key.endswith("_main"):
+        if clean_scope == product_key:
+            return clean_scope
+        m = _ASM_RE.match(clean_scope)
+        if not m:
+            raise ValueError("Phạm vi mở khoá báo cáo không hợp lệ.")
+        asm = get_assessment(m.group(1))
+        if not asm or asm["user_id"] != user_id or asm["app_key"] != spec["app_key"]:
+            raise ValueError("Hồ sơ không thuộc về tài khoản này hoặc sai ứng dụng.")
+        return clean_scope
+
+    if product_key == "addon_question":
+        m = _ADDON_RE.match(clean_scope)
+        if not m:
+            raise ValueError("Phạm vi câu hỏi mở rộng không hợp lệ.")
+        asm = get_assessment(m.group(1))
+        if not asm or asm["user_id"] != user_id:
+            raise ValueError("Hồ sơ không thuộc về tài khoản này.")
+        return clean_scope
+
+    if product_key == "pair_deep":
+        if clean_scope == "pair_deep":
+            return clean_scope
+        m = _PAIR_RE.match(clean_scope.upper())
+        if not m:
+            raise ValueError("Mã hợp đôi không hợp lệ.")
+        code = m.group(1)
+        with get_conn() as conn:
+            inv = conn.execute("SELECT code FROM pair_invites WHERE code = ?", (code,)).fetchone()
+        if not inv:
+            raise ValueError("Không tìm thấy mã hợp đôi để mở khoá.")
+        return f"pair:{code}"
+
+    raise ValueError("Phạm vi sản phẩm không được hỗ trợ.")
 
 
 async def create_order(
@@ -30,8 +84,7 @@ async def create_order(
     gateway: str,
     lang: str = "vi",
 ) -> dict[str, Any]:
-    if product_key not in PRICING:
-        raise ValueError("Invalid product_key")
+    validated_scope = _validate_scope_for_product(user_id, product_key, scope_key)
     spec = PRICING[product_key]
     order_id = f"ord_{secrets.token_hex(8)}"
     ts = now_vn()
@@ -66,7 +119,7 @@ async def create_order(
                         "line_items[0][price_data][product_data][name]": spec["label_en"],
                         "metadata[order_id]": order_id,
                         "metadata[user_id]": user_id,
-                        "metadata[scope_key]": scope_key,
+                        "metadata[scope_key]": validated_scope,
                     },
                 )
                 if resp.status_code == 200:
@@ -112,16 +165,29 @@ async def create_order(
     with get_conn() as conn:
         conn.execute(
             """
-            INSERT INTO orders (id, user_id, product_key, scope_key, gateway, currency, amount_int, status, checkout_url, qr_payload, external_ref, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)
+            INSERT INTO orders (id, user_id, product_key, scope_key, gateway, mode, currency, amount_int, status, checkout_url, qr_payload, external_ref, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)
             """,
-            (order_id, user_id, product_key, scope_key, effective_gateway, currency, amount_int, checkout_url, qr_payload, external_ref, ts),
+            (
+                order_id,
+                user_id,
+                product_key,
+                validated_scope,
+                effective_gateway,
+                mode,
+                currency,
+                amount_int,
+                checkout_url,
+                qr_payload,
+                external_ref,
+                ts,
+            ),
         )
 
     return {
         "order_id": order_id,
         "product_key": product_key,
-        "scope_key": scope_key,
+        "scope_key": validated_scope,
         "gateway": effective_gateway,
         "mode": mode,
         "currency": currency,
@@ -133,7 +199,11 @@ async def create_order(
     }
 
 
-def complete_order(order_id: str, user_id: str | None = None) -> dict[str, Any] | None:
+def complete_order(
+    order_id: str,
+    user_id: str | None = None,
+    require_sandbox: bool = False,
+) -> dict[str, Any] | None:
     ts = now_vn()
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
@@ -141,6 +211,16 @@ def complete_order(order_id: str, user_id: str | None = None) -> dict[str, Any] 
             return None
         if user_id and row["user_id"] != user_id:
             return None
+        if require_sandbox:
+            if not ALLOW_SANDBOX_CONFIRM or (row["mode"] or "sandbox") != "sandbox":
+                raise PermissionError("Đơn hàng live chỉ được xác nhận qua webhook cổng thanh toán.")
+        if row["status"] == "paid":
+            return {
+                "order_id": order_id,
+                "status": "paid",
+                "scope_key": row["scope_key"],
+                "paid_at": row["paid_at"],
+            }
         conn.execute("UPDATE orders SET status = 'paid', paid_at = ? WHERE id = ?", (ts, order_id))
     grant_entitlement(row["user_id"], row["scope_key"], order_id=order_id)
     return {"order_id": order_id, "status": "paid", "scope_key": row["scope_key"], "paid_at": ts}

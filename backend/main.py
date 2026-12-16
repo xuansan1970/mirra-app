@@ -1,33 +1,57 @@
 from __future__ import annotations
 import json
 import secrets
-from pathlib import Path
+import time
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
 from typing import Any
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from .config import PRICING, ROOT_DIR, capabilities
+from .config import PRICING, ROOT_DIR, VALID_APPS, capabilities
 from .database import (
     delete_assessment,
     get_assessment,
     get_conn,
+    get_daily_state,
+    get_latest_assessments_by_app,
     get_or_create_user,
+    get_order,
     increment_used_runs,
     init_db,
     list_assessments,
+    list_orders,
+    list_user_pairs,
     now_vn,
+    restore_account_by_recovery_key,
     save_assessment,
+    save_daily_checkin,
+    save_pair_match,
     update_user_profile,
     user_has_scope,
 )
 from .services.ai_engine import enrich_with_gemini
 from .services.payments import complete_order, create_order, verify_payos_webhook, verify_stripe_sig
-from .services.psychology import compute_base_profile, compute_pair_match, mask_result_for_user
+from .services.psychology import (
+    build_sample_guest_profile,
+    compute_base_profile,
+    compute_daily_insight,
+    compute_pair_match,
+    compute_synthesis_blueprint,
+    mask_result_for_user,
+)
 
-app = FastAPI(title="MIRRA API", version="1.0.0")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(title="MIRRA API", version="2.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -35,10 +59,27 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Simple in-memory sliding-window rate limiter per device token (60 write actions / 60s)
+_RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 
-@app.on_event("startup")
-def on_startup() -> None:
-    init_db()
+
+def _check_rate_limit(key: str, max_req: int = 60, window_s: float = 60.0) -> None:
+    now = time.monotonic()
+    q = _RATE_BUCKETS[key]
+    while q and now - q[0] > window_s:
+        q.popleft()
+    if len(q) >= max_req:
+        raise HTTPException(status_code=429, detail="Quá nhiều yêu cầu trong 1 phút. Vui lòng thử lại sau giây lát.")
+    q.append(now)
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
 
 
 def _user_from_header(x_device_token: str | None) -> dict[str, Any]:
@@ -47,11 +88,15 @@ def _user_from_header(x_device_token: str | None) -> dict[str, Any]:
 
 def _decorate_assessment(user: dict[str, Any], rec: dict[str, Any]) -> dict[str, Any]:
     app_key = rec["app_key"]
-    has_main = user_has_scope(user, f"{app_key}_main") or user_has_scope(user, f"asm:{rec['id']}")
+    is_owner = rec.get("user_id") == user["id"]
+    has_main = is_owner and (
+        user_has_scope(user, f"{app_key}_main") or user_has_scope(user, f"asm:{rec['id']}")
+    )
     unlocked_addons: set[int] = set()
-    for idx in (0, 1):
-        if user_has_scope(user, f"{app_key}_addon_{idx}") or user_has_scope(user, f"asm:{rec['id']}:addon:{idx}"):
-            unlocked_addons.add(idx)
+    if is_owner:
+        for idx in (0, 1):
+            if user_has_scope(user, f"{app_key}_addon_{idx}") or user_has_scope(user, f"asm:{rec['id']}:addon:{idx}"):
+                unlocked_addons.add(idx)
     masked = mask_result_for_user(rec["result"], has_main, unlocked_addons)
     return {
         "id": rec["id"],
@@ -64,20 +109,34 @@ def _decorate_assessment(user: dict[str, Any], rec: dict[str, Any]) -> dict[str,
     }
 
 
+def _decorate_pair_match(user: dict[str, Any], code: str, match_data: dict[str, Any]) -> dict[str, Any]:
+    unlocked = user_has_scope(user, f"pair:{code}") or user_has_scope(user, "pair_deep")
+    safe_match = dict(match_data)
+    safe_match["deep_unlocked"] = unlocked
+    if not unlocked:
+        safe_match["conflict_deep"] = None
+        safe_match["ritual"] = None
+    return safe_match
+
+
 class ProfilePatch(BaseModel):
-    email: str | None = None
-    display_name: str | None = None
+    email: str | None = Field(default=None, max_length=120)
+    display_name: str | None = Field(default=None, max_length=40)
     lang: str | None = None
+
+
+class RestoreRequest(BaseModel):
+    recovery_key: str = Field(min_length=6, max_length=32)
 
 
 class AssessRequest(BaseModel):
     app_key: str
     lang: str = "vi"
-    answers: list[dict[str, Any]] = []
+    answers: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
     avg_ms: float | None = None
     real_age: int | None = None
     photo_metrics: dict[str, Any] | None = None
-    photo_base64: str | None = None
+    photo_base64: str | None = Field(default=None, max_length=1_600_000)
 
 
 class CheckoutRequest(BaseModel):
@@ -89,13 +148,19 @@ class CheckoutRequest(BaseModel):
 
 class PairCreateRequest(BaseModel):
     assessment_id: str
-    host_name: str = "Bạn"
+    host_name: str = Field(default="Bạn", max_length=28)
 
 
 class PairJoinRequest(BaseModel):
     assessment_id: str | None = None
-    guest_name: str = "Người ấy"
+    guest_name: str = Field(default="Người ấy", max_length=28)
     use_sample: bool = False
+    sample_persona: str = "resonator"
+    lang: str = "vi"
+
+
+class DailyCheckinRequest(BaseModel):
+    mood_key: str
     lang: str = "vi"
 
 
@@ -105,13 +170,29 @@ def health() -> dict[str, Any]:
 
 
 @app.get("/api/session")
-def get_session(x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+def get_session(
+    lang: str | None = Query(default=None),
+    x_device_token: str | None = Header(default=None),
+) -> dict[str, Any]:
     user = _user_from_header(x_device_token)
+    eff_lang = lang if lang in ("vi", "en") else (user.get("lang") or "vi")
+    history = [_decorate_assessment(user, r) for r in list_assessments(user["id"])]
+    latest_by_app = get_latest_assessments_by_app(user["id"])
+    synthesis = compute_synthesis_blueprint(latest_by_app, lang=eff_lang)
+    pairs_raw = list_user_pairs(user["id"])
+    decorated_matches = [
+        {**m, "match": _decorate_pair_match(user, m["invite_code"], m["match"])}
+        for m in pairs_raw["matches"]
+    ]
     return {
         "user": user,
         "pricing": PRICING,
         "capabilities": capabilities(),
-        "history": [_decorate_assessment(user, r) for r in list_assessments(user["id"])],
+        "history": history,
+        "orders": list_orders(user["id"]),
+        "synthesis": synthesis,
+        "daily": get_daily_state(user["id"]),
+        "pairs": {"invites": pairs_raw["invites"], "matches": decorated_matches},
     }
 
 
@@ -122,11 +203,57 @@ def patch_profile(body: ProfilePatch, x_device_token: str | None = Header(defaul
     return {"user": updated}
 
 
+@app.post("/api/profile/restore")
+def restore_profile(body: RestoreRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+    user = _user_from_header(x_device_token)
+    _check_rate_limit(f"restore:{user['id']}", max_req=15, window_s=60.0)
+    ok, restored_count, fresh_user = restore_account_by_recovery_key(user["id"], body.recovery_key)
+    if not ok or not fresh_user:
+        raise HTTPException(status_code=404, detail="Mã khôi phục không hợp lệ. Vui lòng kiểm tra lại định dạng MR-XXXX-XXXX.")
+    return {
+        "restored": True,
+        "restored_count": restored_count,
+        "user": fresh_user,
+        "history": [_decorate_assessment(fresh_user, r) for r in list_assessments(fresh_user["id"])],
+    }
+
+
+@app.get("/api/synthesis")
+def get_synthesis(
+    lang: str = Query(default="vi"),
+    x_device_token: str | None = Header(default=None),
+) -> dict[str, Any]:
+    user = _user_from_header(x_device_token)
+    eff_lang = "en" if lang == "en" else "vi"
+    latest_by_app = get_latest_assessments_by_app(user["id"])
+    return {"synthesis": compute_synthesis_blueprint(latest_by_app, lang=eff_lang)}
+
+
+@app.get("/api/daily")
+def get_daily(x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+    user = _user_from_header(x_device_token)
+    return {"daily": get_daily_state(user["id"])}
+
+
+@app.post("/api/daily")
+def post_daily(body: DailyCheckinRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+    user = _user_from_header(x_device_token)
+    if body.mood_key not in ("focused", "inspired", "scattered", "drained"):
+        raise HTTPException(status_code=400, detail="Trạng thái năng lượng không hợp lệ.")
+    latest_by_app = get_latest_assessments_by_app(user["id"])
+    eff_lang = "en" if body.lang == "en" else "vi"
+    insight = compute_daily_insight(body.mood_key, latest_by_app, lang=eff_lang)
+    state = save_daily_checkin(user["id"], body.mood_key, insight)
+    return {"daily": state}
+
+
 @app.post("/api/assess")
 async def run_assessment(body: AssessRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
-    if body.app_key not in ("polarity", "mindmirror", "firstglance", "mindage"):
+    if body.app_key not in VALID_APPS:
         raise HTTPException(status_code=400, detail="Ứng dụng không hợp lệ.")
+    eff_lang = "en" if body.lang == "en" else "vi"
     user = _user_from_header(x_device_token)
+    _check_rate_limit(f"assess:{user['id']}", max_req=40, window_s=60.0)
 
     # Server-enforced Mechanism 1: Free usage quota
     if not user["pro_unlimited"] and user["used_runs"] >= user["free_quota"]:
@@ -141,18 +268,20 @@ async def run_assessment(body: AssessRequest, x_device_token: str | None = Heade
         )
 
     payload = body.model_dump()
-    base = compute_base_profile(body.app_key, payload, lang=body.lang)
-    enriched, ai_source = await enrich_with_gemini(body.app_key, base, payload, lang=body.lang)
+    base = compute_base_profile(body.app_key, payload, lang=eff_lang)
+    enriched, ai_source = await enrich_with_gemini(body.app_key, base, payload, lang=eff_lang)
 
     # Store without raw photo_base64 so user photos are never persisted to disk
     safe_answers = {k: v for k, v in payload.items() if k != "photo_base64"}
-    rec = save_assessment(user["id"], body.app_key, body.lang, safe_answers, enriched, ai_source)
+    rec = save_assessment(user["id"], body.app_key, eff_lang, safe_answers, enriched, ai_source)
     increment_used_runs(user["id"])
     fresh_user = get_or_create_user(user["device_token"])
+    latest_by_app = get_latest_assessments_by_app(fresh_user["id"])
 
     return {
         "user": fresh_user,
         "assessment": _decorate_assessment(fresh_user, rec),
+        "synthesis": compute_synthesis_blueprint(latest_by_app, lang=eff_lang),
     }
 
 
@@ -162,7 +291,35 @@ def fetch_assessment(assessment_id: str, x_device_token: str | None = Header(def
     rec = get_assessment(assessment_id)
     if not rec:
         raise HTTPException(status_code=404, detail="Không tìm thấy hồ sơ.")
+    if rec["user_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền truy cập hồ sơ riêng tư này.")
     return {"assessment": _decorate_assessment(user, rec)}
+
+
+@app.get("/api/share/{share_slug}")
+def fetch_public_share(share_slug: str) -> dict[str, Any]:
+    """Read-only public share preview — ALWAYS stripped of paid deep insights & raw answers."""
+    rec = get_assessment(share_slug.strip().upper())
+    if not rec:
+        raise HTTPException(status_code=404, detail="Link chia sẻ không tồn tại hoặc đã bị xoá.")
+    public_result = mask_result_for_user(rec["result"], has_main=False, unlocked_addons=set())
+    return {
+        "share": {
+            "share_slug": rec["share_slug"],
+            "app_key": rec["app_key"],
+            "lang": rec["lang"],
+            "created_at": rec["created_at"],
+            "result": {
+                "app_key": public_result["app_key"],
+                "hero_num": public_result["hero_num"],
+                "hero_sub": public_result["hero_sub"],
+                "title": public_result["title"],
+                "half_free": public_result["half_free"],
+                "cliffhanger": public_result["cliffhanger"],
+                "bento": public_result.get("bento", []),
+            },
+        }
+    }
 
 
 @app.delete("/api/assessments/{assessment_id}")
@@ -172,9 +329,25 @@ def remove_assessment(assessment_id: str, x_device_token: str | None = Header(de
     return {"deleted": ok}
 
 
+@app.get("/api/orders")
+def fetch_orders(x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+    user = _user_from_header(x_device_token)
+    return {"orders": list_orders(user["id"])}
+
+
+@app.get("/api/orders/{order_id}")
+def fetch_order(order_id: str, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+    user = _user_from_header(x_device_token)
+    order = get_order(order_id, user["id"])
+    if not order:
+        raise HTTPException(status_code=404, detail="Không tìm thấy đơn hàng.")
+    return {"order": order}
+
+
 @app.post("/api/checkout")
 async def start_checkout(body: CheckoutRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
     user = _user_from_header(x_device_token)
+    _check_rate_limit(f"checkout:{user['id']}", max_req=30, window_s=60.0)
     if body.gateway not in ("stripe", "payos"):
         raise HTTPException(status_code=400, detail="Cổng thanh toán không hỗ trợ.")
     try:
@@ -187,13 +360,17 @@ async def start_checkout(body: CheckoutRequest, x_device_token: str | None = Hea
 @app.post("/api/orders/{order_id}/confirm-sandbox")
 def confirm_sandbox(order_id: str, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
     user = _user_from_header(x_device_token)
-    res = complete_order(order_id, user_id=user["id"])
+    try:
+        res = complete_order(order_id, user_id=user["id"], require_sandbox=True)
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
     if not res:
         raise HTTPException(status_code=404, detail="Không tìm thấy đơn hàng.")
     fresh_user = get_or_create_user(user["device_token"])
     return {
         "order": res,
         "user": fresh_user,
+        "orders": list_orders(fresh_user["id"]),
         "history": [_decorate_assessment(fresh_user, r) for r in list_assessments(fresh_user["id"])],
     }
 
@@ -208,7 +385,7 @@ async def stripe_webhook(request: Request) -> dict[str, Any]:
     if event.get("type") == "checkout.session.completed":
         meta = (event.get("data", {}).get("object", {}) or {}).get("metadata") or {}
         if meta.get("order_id"):
-            complete_order(meta["order_id"])
+            complete_order(meta["order_id"], require_sandbox=False)
     return {"received": True}
 
 
@@ -223,17 +400,30 @@ async def payos_webhook(request: Request) -> dict[str, Any]:
         with get_conn() as conn:
             row = conn.execute("SELECT id FROM orders WHERE external_ref = ?", (ext_ref,)).fetchone()
         if row:
-            complete_order(row["id"])
+            complete_order(row["id"], require_sandbox=False)
     return {"received": True}
 
 
 # --- PAIR COMPATIBILITY VIRAL LOOP ---
+@app.get("/api/pairs")
+def get_my_pairs(x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+    user = _user_from_header(x_device_token)
+    raw = list_user_pairs(user["id"])
+    decorated = [
+        {**m, "match": _decorate_pair_match(user, m["invite_code"], m["match"])}
+        for m in raw["matches"]
+    ]
+    return {"invites": raw["invites"], "matches": decorated}
+
+
 @app.post("/api/pairs")
 def create_pair(body: PairCreateRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
     user = _user_from_header(x_device_token)
     asm = get_assessment(body.assessment_id)
     if not asm:
         raise HTTPException(status_code=404, detail="Không tìm thấy hồ sơ gốc.")
+    if asm["user_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Chỉ chủ sở hữu hồ sơ mới có thể tạo mã mời.")
     code = "MR" + secrets.token_hex(2).upper()
     ts = now_vn()
     with get_conn() as conn:
@@ -259,33 +449,39 @@ def join_pair(code: str, body: PairJoinRequest, x_device_token: str | None = Hea
     if not host_asm:
         raise HTTPException(status_code=404, detail="Hồ sơ chủ phòng không còn tồn tại.")
 
-    if body.use_sample or not body.assessment_id:
-        guest_res = compute_base_profile(inv["app_key"], {"answers": [{"m": 6, "f": 20, "a": 9}] * 5}, lang=body.lang)
-        guest_aid = "sample"
+    eff_lang = "en" if body.lang == "en" else "vi"
+    is_sample = bool(body.use_sample or not body.assessment_id)
+    if is_sample:
+        guest_res, default_persona_name = build_sample_guest_profile(inv["app_key"], body.sample_persona, lang=eff_lang)
+        guest_aid = f"sample:{body.sample_persona}"
+        eff_guest_name = (body.guest_name or "").strip()[:28] or default_persona_name
     else:
         g_asm = get_assessment(body.assessment_id)
-        if not g_asm:
-            raise HTTPException(status_code=404, detail="Hãy hoàn thành bài đo trước khi ghép mã.")
+        if not g_asm or g_asm["user_id"] != user["id"]:
+            raise HTTPException(status_code=404, detail="Hãy hoàn thành bài đo của bạn trước khi ghép mã.")
         guest_res = g_asm["result"]
         guest_aid = g_asm["id"]
+        eff_guest_name = (body.guest_name or "").strip()[:28] or ("Partner" if eff_lang == "en" else "Người ấy")
 
-    match_data = compute_pair_match(host_asm["result"], guest_res, inv["host_name"], body.guest_name or "Người ấy", lang=body.lang)
-    ts = now_vn()
-    with get_conn() as conn:
-        conn.execute(
-            """
-            UPDATE pair_invites SET guest_user_id = ?, guest_assessment_id = ?, guest_name = ?, match_json = ?, matched_at = ?
-            WHERE code = ?
-            """,
-            (user["id"], guest_aid, body.guest_name or "Người ấy", json.dumps(match_data, ensure_ascii=False), ts, clean_code),
-        )
+    match_data = compute_pair_match(host_asm["result"], guest_res, inv["host_name"], eff_guest_name, lang=eff_lang)
+    saved = save_pair_match(
+        invite_code=clean_code,
+        host_user_id=inv["host_user_id"],
+        guest_user_id=user["id"],
+        guest_assessment_id=guest_aid,
+        host_name=inv["host_name"],
+        guest_name=eff_guest_name,
+        app_key=inv["app_key"],
+        is_sample=is_sample,
+        match_data=match_data,
+    )
 
-    unlocked = user_has_scope(user, f"pair:{clean_code}") or user_has_scope(user, "pair_deep")
-    safe_match = dict(match_data)
-    safe_match["deep_unlocked"] = unlocked
-    if not unlocked:
-        safe_match["conflict_deep"] = None
-    return {"code": clean_code, "match": safe_match}
+    return {
+        "code": clean_code,
+        "match_id": saved["id"],
+        "app_key": inv["app_key"],
+        "match": _decorate_pair_match(user, clean_code, match_data),
+    }
 
 
 @app.get("/api/pairs/{code}")
@@ -294,15 +490,31 @@ def get_pair(code: str, x_device_token: str | None = Header(default=None)) -> di
     clean_code = code.strip().upper()
     with get_conn() as conn:
         inv = conn.execute("SELECT * FROM pair_invites WHERE code = ?", (clean_code,)).fetchone()
+        rows = conn.execute(
+            "SELECT id, host_name, guest_name, is_sample, match_json, created_at FROM pair_matches WHERE invite_code = ? ORDER BY created_at DESC LIMIT 10",
+            (clean_code,),
+        ).fetchall()
     if not inv:
         raise HTTPException(status_code=404, detail="Không tìm thấy mã hợp đôi.")
-    match_data = json.loads(inv["match_json"]) if inv["match_json"] else None
-    if match_data:
-        unlocked = user_has_scope(user, f"pair:{clean_code}") or user_has_scope(user, "pair_deep")
-        match_data["deep_unlocked"] = unlocked
-        if not unlocked:
-            match_data["conflict_deep"] = None
-    return {"code": clean_code, "host_name": inv["host_name"], "app_key": inv["app_key"], "match": match_data}
+    matches = [
+        {
+            "id": r["id"],
+            "host_name": r["host_name"],
+            "guest_name": r["guest_name"],
+            "is_sample": bool(r["is_sample"]),
+            "created_at": r["created_at"],
+            "match": _decorate_pair_match(user, clean_code, json.loads(r["match_json"])),
+        }
+        for r in rows
+    ]
+    latest_match = matches[0]["match"] if matches else None
+    return {
+        "code": clean_code,
+        "host_name": inv["host_name"],
+        "app_key": inv["app_key"],
+        "match": latest_match,
+        "matches": matches,
+    }
 
 
 # --- SERVE BUILT REACT PWA FROM SINGLE ORIGIN ---

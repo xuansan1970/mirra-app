@@ -7,7 +7,12 @@ from ..config import GEMINI_API_KEY, GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL
 GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
-async def enrich_with_gemini(app_key: str, base_profile: dict[str, Any], payload: dict[str, Any], lang: str = "vi") -> tuple[dict[str, Any], str]:
+async def enrich_with_gemini(
+    app_key: str,
+    base_profile: dict[str, Any],
+    payload: dict[str, Any],
+    lang: str = "vi",
+) -> tuple[dict[str, Any], str]:
     """
     Calls Google Gemini 2.5 Flash (thinkingBudget=0) with automatic fallback to
     gemini-3-flash-preview, cleanly distinguishing 429 vs 503 and falling back
@@ -17,24 +22,34 @@ async def enrich_with_gemini(app_key: str, base_profile: dict[str, Any], payload
         return base_profile, "core_engine"
 
     en = lang == "en"
-    lang_name = "natural modern English" if en else "tiếng Việt hiện đại, sắc bén, tự nhiên (không văn mẫu)"
+    lang_name = "natural modern English" if en else "tiếng Việt hiện đại, sắc bén, tự nhiên (tuyệt đối không văn mẫu)"
+
+    # Provide summarized real signals to Gemini without leaking raw images in text prompt
+    answers_brief = [str(a.get("t", ""))[:80] for a in (payload.get("answers") or [])[:6] if isinstance(a, dict) and a.get("t")]
+    context_summary = {
+        "title": base_profile["title"],
+        "hero": base_profile["hero_num"],
+        "metrics": base_profile["metrics"],
+        "real_age": payload.get("real_age"),
+        "avg_ms": payload.get("avg_ms"),
+        "choices": answers_brief,
+    }
     prompt = (
         f"You are an insightful behavioral psychologist for the consumer app MIRRA ({app_key}). "
-        f"Write strictly in {lang_name}. Keep every sentence concise, punchy, personal, and grounded in the user's real scores below.\n"
-        f"User score summary: {json.dumps({'title': base_profile['title'], 'hero': base_profile['hero_num'], 'metrics': base_profile['metrics']}, ensure_ascii=False)}\n"
+        f"Write strictly in {lang_name}. Keep every sentence concise, punchy, personal, and grounded in the user's real signals below.\n"
+        f"User signals: {json.dumps(context_summary, ensure_ascii=False)}\n"
         f"Return STRICT JSON with exactly these keys (no markdown fences):\n"
         f"{{"
-        f'"half_free": "2 sharp validating sentences (max 38 words)", '
+        f'"half_free": "2 sharp validating sentences (max 40 words)", '
         f'"cliffhanger": "1 intriguing open-loop sentence hinting at a hidden blindspot without giving it away (max 28 words)", '
-        f'"deep_text": "3 insightful sentences revealing the root hidden pattern and exact shift (max 65 words)", '
-        f'"do_list": ["action 1", "action 2"], '
-        f'"dont_list": ["avoid 1", "avoid 2"], '
-        f'"addon_answers": ["crisp answer to question 1 (max 45 words)", "crisp answer to question 2 (max 45 words)"]'
+        f'"deep_text": "3 insightful sentences revealing the root hidden pattern and exact shift (max 70 words)", '
+        f'"do_list": ["concrete action 1", "concrete action 2"], '
+        f'"dont_list": ["concrete trap 1", "concrete trap 2"], '
+        f'"addon_answers": ["crisp answer to question 1 (max 48 words)", "crisp answer to question 2 (max 48 words)"]'
         f"}}"
     )
 
     parts: list[dict[str, Any]] = [{"text": prompt}]
-    # Multimodal photo vision when FirstGlance passes a small base64 JPEG
     photo_b64 = payload.get("photo_base64")
     if app_key == "firstglance" and isinstance(photo_b64, str) and len(photo_b64) < 1_500_000:
         clean_b64 = photo_b64.split(",", 1)[-1]
@@ -52,7 +67,7 @@ async def enrich_with_gemini(app_key: str, base_profile: dict[str, Any], payload
     models = [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL]
     last_status = "core_engine"
 
-    async with httpx.AsyncClient(timeout=25.0) as client:
+    async with httpx.AsyncClient(timeout=45.0) as client:
         for model in models:
             if not model:
                 continue

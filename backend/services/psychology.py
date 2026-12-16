@@ -11,12 +11,13 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
         f = sum(int(a.get("f", 12)) for a in answers) if answers else 32
         act = sum(int(a.get("a", 14)) for a in answers) if answers else 72
         total = max(1, m + f)
-        mp = max(15, min(88, round((m / total) * 100)))
+        mp = max(14, min(88, round((m / total) * 100)))
         fp = 100 - mp
-        ap = max(20, min(92, round((act / max(1, len(answers) * 22)) * 100))) if answers else 72
+        ap = max(20, min(94, round((act / max(1, len(answers) * 22)) * 100))) if answers else 72
+        adapt = max(35, min(96, 100 - abs(mp - fp)))
 
         if mp >= 62:
-            title = "The Architect (Structured)" if en else "Nhóm Kiến Tạo (Nam tính trội)"
+            title = "The Architect (Structured)" if en else "Nhóm Kiến Tạo (Cấu trúc trội)"
             half_free = (
                 "You bring rare structure, crisp boundaries, and fast composure when everyone else hesitates. People instinctively lean on your direction."
                 if en
@@ -25,7 +26,12 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
             cliffhanger = (
                 "Yet 1 hidden reflex under acute pressure flips this polarity and quietly fuels 60% of friction in your closest bonds..."
                 if en
-                else "Nhưng có đúng 1 phản xạ ngầm khi bị áp lực đang làm lật ngược cực năng lượng này và gây ra 60% ma sát trong các mối quan hệ gần nhất của bạn..."
+                else "Nhưng có đúng 1 phản xạ ngầm khi bị áp lực đang làm lật ngược cực năng lượng này và gây ra 60% ma sát trong các mối quan hệ gần nhất..."
+            )
+            stress_note = (
+                "Under pressure, Structure spikes into hyper-control while Intuition locks shut — causing abrupt emotional distance."
+                if en
+                else "Khi dồn áp lực, cực Cấu trúc bật sang kiểm soát tuyệt đối còn Trực giác tự khoá lại — tạo khoảng cách lạnh đột ngột."
             )
             deep_text = (
                 "When cornered, your intuitive receptivity locks shut. You default into solo-control mode, carrying heavy weight alone while unintentionally making people who care about you feel shut out."
@@ -61,7 +67,7 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
                 },
             ]
         elif fp >= 62:
-            title = "The Resonator (Intuitive)" if en else "Nhóm Thấu Cảm (Nữ tính trội)"
+            title = "The Resonator (Intuitive)" if en else "Nhóm Thấu Cảm (Trực giác trội)"
             half_free = (
                 "Your emotional radar picks up subtle shifts in tone, trust, and intention long before anyone puts them into words."
                 if en
@@ -71,6 +77,11 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
                 "However, 1 quiet reflex under pressure turns this gift into silent exhaustion — and causes you to say yes when you mean no..."
                 if en
                 else "Tuy nhiên có 1 phản xạ âm thầm khi bị áp lực biến thế mạnh này thành sự kiệt sức — khiến bạn hay gật đầu lúc bên trong muốn từ chối..."
+            )
+            stress_note = (
+                "Under pressure, Empathy flips into over-absorption — you carry everyone's mood until sudden silent withdrawal."
+                if en
+                else "Khi căng thẳng, sự thấu cảm dễ trượt sang hấp thụ cảm xúc người khác rồi đột ngột rút lui trong im lặng."
             )
             deep_text = (
                 "When tension rises, you absorb other people's moods as personal responsibility, delaying firm boundaries until sudden withdrawal feels like your only escape."
@@ -117,6 +128,11 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
                 if en
                 else "Nhưng làm tốt cả hai vai lại tạo ra đúng 1 cái bẫy ngầm khiến người xung quanh tự động dồn gấp đôi trách nhiệm lên vai bạn..."
             )
+            stress_note = (
+                "Under pressure, you oscillate between hyper-logical fixing and emotional fatigue from holding both roles at once."
+                if en
+                else "Khi quá tải, bạn dao động giữa chế độ lý trí lạnh lùng và mệt mỏi cảm xúc vì phải gánh cùng lúc cả hai vai."
+            )
             deep_text = (
                 "Because you adapt effortlessly, teams and partners expect you to be both the strategist and the emotional caretaker — leaving very little room where you get to simply lean back."
                 if en
@@ -154,16 +170,17 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
         return {
             "app_key": "polarity",
             "hero_num": f"{mp}% / {fp}%",
-            "hero_sub": "Masculine · Feminine" if en else "Tỷ lệ Nam · Nữ tính",
+            "hero_sub": "Structure · Intuition" if en else "Cấu trúc · Trực giác",
             "title": title,
             "half_free": half_free,
             "cliffhanger": cliffhanger,
-            "metrics": {"mp": mp, "fp": fp, "ap": ap, "score": max(mp, fp)},
+            "stress_note": stress_note,
+            "metrics": {"mp": mp, "fp": fp, "ap": ap, "adapt": adapt, "score": max(mp, fp)},
             "bento": [
                 {"l": "Structure" if en else "Cấu trúc", "v": f"{mp}%", "p": mp, "c": ""},
                 {"l": "Intuition" if en else "Trực giác", "v": f"{fp}%", "p": fp, "c": "teal"},
                 {"l": "Drive" if en else "Chủ động", "v": f"{ap}%", "p": ap, "c": "orange"},
-                {"l": "Balance" if en else "Linh hoạt", "v": f"{100 - abs(mp - fp)}%", "p": 100 - abs(mp - fp), "c": "green"},
+                {"l": "Balance" if en else "Linh hoạt", "v": f"{adapt}%", "p": adapt, "c": "green"},
             ],
             "deep_title": "Hidden Polarity Shift Under Stress" if en else "50% còn lại: Bản năng ẩn khi bị áp lực",
             "deep_text": deep_text,
@@ -177,35 +194,43 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
         for a in answers:
             sc = a.get("s") or {}
             for k in totals:
-                totals[k] += int(sc.get(k, 14))
+                totals[k] += int(sc.get(k, 12))
         if not answers:
-            totals = {"einstein": 116, "edison": 88, "davinci": 94, "tesla": 90}
-        max_raw = max(1, len(answers) * 28 if answers else 135)
-        pcts = {k: max(48, min(96, round((v / max_raw) * 100))) for k, v in totals.items()}
-        top_key = max(pcts, key=pcts.get)
+            totals = {"einstein": 124, "edison": 92, "davinci": 98, "tesla": 106}
+        max_raw = max(1, len(answers) * 28 if answers else 140)
+        pcts = {k: max(42, min(97, round((v / max_raw) * 100))) for k, v in totals.items()}
+        top_key = max(pcts, key=lambda k: pcts[k])
         top_score = pcts[top_key]
         avg_ms = payload.get("avg_ms") or 2600
-        sec = round(max(0.6, float(avg_ms) / 1000.0), 1)
+        sec = round(max(0.5, float(avg_ms) / 1000.0), 1)
         g_meta = {
             "einstein": {
                 "name": "Albert Einstein",
+                "short": "Einstein",
+                "axis": "First-Principles" if en else "Nguyên lý gốc",
                 "note": "First-principles questioning & cutting complexity to one clean truth." if en else "Đặt câu hỏi từ nguyên lý gốc & gọt sạch chi tiết nhiễu.",
-                "gap": "Waiting for a spotless mental model slows down small real-world proofs." if en else "Thói quen chờ mô hình thật hoàn chỉnh làm chậm bước tung bản thử ra thị trường.",
+                "gap": "Waiting for a spotless mental model slows down small real-world proofs. Launching messy v1 tests doubles your leverage." if en else "Thói quen chờ mô hình thật hoàn chỉnh làm chậm bước tung bản thử ra thị trường. Ra bản thử sớm sẽ nhân đôi tốc độ bứt phá.",
             },
             "edison": {
                 "name": "Thomas Edison",
+                "short": "Edison",
+                "axis": "Rapid Execution" if en else "Thực chiến nhanh",
                 "note": "Relentless iteration & packaging ideas so millions gladly pay." if en else "Thử sai tốc độ cao & đóng gói dễ bán cho hàng triệu người bình thường.",
-                "gap": "Running too many parallel bets can dilute your #1 breakout engine." if en else "Mở nhiều mũi nhọn song song dễ làm phân tán nguồn lực trước khi 1 mũi chạm đỉnh.",
+                "gap": "Running too many parallel bets dilutes your #1 breakout engine. Ruthless focus on 1 flagship winner compounds cashflow." if en else "Mở nhiều mũi nhọn song song dễ làm phân tán nguồn lực trước khi 1 mũi chạm đỉnh. Dồn lực cho đúng 1 sản phẩm chủ lực sẽ mở khoá dòng tiền lớn.",
             },
             "davinci": {
                 "name": "Leonardo da Vinci",
+                "short": "Da Vinci",
+                "axis": "Taste & Systems" if en else "Thẩm mỹ & Hệ thống",
                 "note": "Fusing visual taste, human psychology, and technical structure." if en else "Kết hợp thẩm mỹ tinh tế, tâm lý con người và tư duy hệ thống.",
-                "gap": "Sparking fresh prototypes easily while leaving final shipping at 90%." if en else "Hứng khởi cực mạnh lúc khởi tạo nhưng dễ chậm chốt 10% cuối cùng để thu tiền.",
+                "gap": "Sparking iconic prototypes easily while leaving final shipping at 90%. Pairing taste with strict release dates turns craft into revenue." if en else "Hứng khởi cực mạnh lúc khởi tạo nhưng dễ chậm chốt 10% cuối cùng để thu tiền. Khoá lịch phát hành cứng sẽ biến gu thẩm mỹ thành doanh thu thật.",
             },
             "tesla": {
                 "name": "Nikola Tesla",
+                "short": "Tesla",
+                "axis": "Future Architecture" if en else "Kiến trúc tương lai",
                 "note": "Simulating whole future architectures years before mainstream adoption." if en else "Mô phỏng trọn hệ thống tương lai trong đầu sớm hơn số đông nhiều năm.",
-                "gap": "Under-packaging deep vision into a 3-second mass-market pitch." if en else "Đóng gói chưa đủ đơn giản để người dùng phổ thông hiểu và rút ví ngay trong 3 giây.",
+                "gap": "Under-packaging deep vision into a 3-second mass-market pitch. Translating complex systems into 1 obvious customer win unlocks scale." if en else "Đóng gói chưa đủ đơn giản để người dùng phổ thông hiểu và rút ví ngay trong 3 giây. Chuyển tầm nhìn sâu thành đúng 1 lợi ích thấy ngay sẽ mở khoá quy mô lớn.",
             },
         }
         top_info = g_meta[top_key]
@@ -215,21 +240,29 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
             "hero_sub": f"{top_info['name']} · {'Reflex' if en else 'Phản xạ'} {sec}s",
             "title": f"Closest Match: {top_info['name']}" if en else f"Gần nhất với {top_info['name']}",
             "half_free": (
-                f"Your {sec}s decision reflex and pattern style put you in the top {max(2, 100 - top_score)}% for {top_info['name']}-type cognition."
+                f"Your {sec}s decision reflex and cognitive framing put you in the top {max(2, 100 - top_score)}% for {top_info['name']}-type thinking."
                 if en
-                else f"Tốc độ phản xạ {sec} giây và cách đặt vấn đề đưa bạn vào Top {max(2, 100 - top_score)}% mang nét tư duy {top_info['name']}."
+                else f"Tốc độ phản xạ {sec} giây và cách giải bài toán đưa bạn vào Top {max(2, 100 - top_score)}% mang nét tư duy {top_info['name']}."
             ),
             "cliffhanger": (
                 f"You share {top_info['name']}'s raw instinct — yet 1 specific weekly bottleneck quietly separates your ideas from real-world scale..."
                 if en
                 else f"Bạn có sẵn bản năng sắc bén giống {top_info['name']} — nhưng có đúng 1 điểm nghẽn lặp lại mỗi tuần đang chặn ý tưởng của bạn ra kết quả lớn..."
             ),
-            "metrics": {"score": top_score, "top_genius": top_key, "sec": sec, "geniuses": {k: {"name": g_meta[k]["name"], "pct": pcts[k], "note": g_meta[k]["note"]} for k in g_meta}},
+            "metrics": {
+                "score": top_score,
+                "top_genius": top_key,
+                "sec": sec,
+                "geniuses": {
+                    k: {"name": g_meta[k]["name"], "short": g_meta[k]["short"], "axis": g_meta[k]["axis"], "pct": pcts[k], "note": g_meta[k]["note"]}
+                    for k in g_meta
+                },
+            },
             "bento": [
                 {"l": "Einstein", "v": f"{pcts['einstein']}%", "p": pcts["einstein"], "c": ""},
                 {"l": "Edison", "v": f"{pcts['edison']}%", "p": pcts["edison"], "c": "green"},
                 {"l": "Da Vinci", "v": f"{pcts['davinci']}%", "p": pcts["davinci"], "c": "teal"},
-                {"l": "Reflex" if en else "Phản xạ", "v": f"{sec}s", "p": min(96, max(45, round(100 - sec * 7))), "c": "orange"},
+                {"l": "Tesla", "v": f"{pcts['tesla']}%", "p": pcts["tesla"], "c": "orange"},
             ],
             "deep_title": "The 1 Missing Lever" if en else "50% còn lại: Đúng 1 mắt xích đang thiếu",
             "deep_text": top_info["gap"],
@@ -247,7 +280,7 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
                 {
                     "q": "What would this genius cut first from your weekly routine?" if en else "Nếu thiên tài này ở vị trí bạn, thứ đầu tiên ông sẽ cắt bỏ là gì?",
                     "a": (
-                        "Cut half-built side tracks and polish loops. Lock 1 flagship product for 30 days and let real user clicks — not theory — drive every tweak."
+                        "Cut half-built side tracks and endless polish loops. Lock 1 flagship product for 30 days and let real user clicks — not theory — drive every tweak."
                         if en
                         else "Cắt ngay các nhánh làm dở dang và vòng lặp chỉnh đẹp vô tận. Khoá đúng 1 sản phẩm chủ lực trong 30 ngày và để hành vi bấm thật của khách dẫn đường."
                     ),
@@ -264,21 +297,25 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
         }
 
     if app_key == "firstglance":
-        pm = payload.get("photo_metrics") or {"light": 82, "contrast": 74, "warmth": 62, "symmetry": 86, "source": "Portrait"}
-        light = int(pm.get("light", 82))
-        contrast = int(pm.get("contrast", 74))
-        warmth = int(pm.get("warmth", 62))
-        symmetry = int(pm.get("symmetry", 86))
-        trust = max(52, min(97, round(light * 0.42 + symmetry * 0.38 + warmth * 0.20)))
-        auth = max(50, min(96, round(contrast * 0.48 + symmetry * 0.36 + (100 - warmth) * 0.16)))
-        warm = max(48, min(97, round(warmth * 0.55 + light * 0.30 + symmetry * 0.15)))
-        myst = max(42, min(95, round(contrast * 0.45 + (100 - light) * 0.40 + 22)))
+        pm = payload.get("photo_metrics") or {"light": 82, "contrast": 74, "warmth": 62, "symmetry": 86, "sharpness": 78, "source": "Portrait"}
+        light = max(25, min(98, int(pm.get("light", 82))))
+        contrast = max(25, min(98, int(pm.get("contrast", 74))))
+        warmth = max(25, min(98, int(pm.get("warmth", 62))))
+        symmetry = max(40, min(98, int(pm.get("symmetry", 86))))
+        sharpness = max(35, min(98, int(pm.get("sharpness", 78))))
+        trust = max(52, min(97, round(light * 0.38 + symmetry * 0.34 + warmth * 0.16 + sharpness * 0.12)))
+        auth = max(50, min(96, round(contrast * 0.42 + symmetry * 0.30 + sharpness * 0.16 + (100 - warmth) * 0.12)))
+        warm = max(48, min(97, round(warmth * 0.52 + light * 0.30 + symmetry * 0.18)))
+        myst = max(42, min(95, round(contrast * 0.44 + (100 - light) * 0.38 + 20)))
         overall = round((trust + auth + warm) / 3)
-        potential = min(99, overall + 12)
+        potential = min(99, overall + max(8, min(16, 98 - overall)))
+        gain = potential - overall
         title = (
             ("High-Trust First Presence" if en else "Thần Thái Đáng Tin Cậy Ngay Giây Đầu")
-            if trust >= auth
+            if trust >= auth and trust >= warm
             else ("Commanding Executive Presence" if en else "Khí Chất Sắc Bén & Quyền Lực")
+            if auth >= warm
+            else ("Magnetic Warm Approachability" if en else "Sức Hút Ấm Áp & Dễ Gần Tự Nhiên")
         )
         return {
             "app_key": "firstglance",
@@ -286,16 +323,28 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
             "hero_sub": f"0.3s Score · {pm.get('source', 'Portrait')}",
             "title": title,
             "half_free": (
-                f"Pixel audit scored {light}% lighting balance and {symmetry}% symmetry — projecting clear first-sight credibility."
+                f"Pixel audit scored {light}% lighting balance, {symmetry}% symmetry, and {sharpness}% clarity — projecting clear first-sight credibility."
                 if en
-                else f"Phân tích ảnh ghi nhận cân sáng {light}% và cân đối bố cục {symmetry}% — tạo cảm giác tin cậy rõ rệt ở 0,3 giây đầu."
+                else f"Phân tích ảnh ghi nhận cân sáng {light}%, cân đối bố cục {symmetry}% và độ nét {sharpness}% — tạo ấn tượng rõ nét ngay 0,3 giây đầu."
             ),
             "cliffhanger": (
-                "Yet 2 subtle framing & lighting cues are quietly capping your perceived trust by roughly 14 points..."
+                f"Yet 2 subtle framing & lighting cues are quietly capping your perceived trust by roughly {gain} points..."
                 if en
-                else "Tuy nhiên có 2 tín hiệu ánh sáng & bố cục vô thức đang âm thầm kéo điểm tin cậy của ảnh này thấp hơn tiềm năng khoảng 14 điểm..."
+                else f"Tuy nhiên có 2 tín hiệu ánh sáng & bố cục vô thức đang âm thầm kéo điểm tin cậy thấp hơn tiềm năng khoảng {gain} điểm..."
             ),
-            "metrics": {"score": overall, "light": light, "contrast": contrast, "warmth": warmth, "symmetry": symmetry, "trust": trust, "auth": auth, "warm": warm, "myst": myst},
+            "metrics": {
+                "score": overall,
+                "potential": potential,
+                "light": light,
+                "contrast": contrast,
+                "warmth": warmth,
+                "symmetry": symmetry,
+                "sharpness": sharpness,
+                "trust": trust,
+                "auth": auth,
+                "warm": warm,
+                "myst": myst,
+            },
             "bento": [
                 {"l": "Overall" if en else "Tổng điểm", "v": str(overall), "p": overall, "c": ""},
                 {"l": "Potential" if en else "Tiềm năng", "v": str(potential), "p": potential, "c": "green"},
@@ -306,18 +355,18 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
             ],
             "deep_title": "2 Subconscious First-Sight Signals" if en else "50% còn lại: 2 Tín hiệu vô thức người lạ đọc ra",
             "deep_text": (
-                "High shadow contrast lifts intrigue (+18%) but quietly signals guardedness to strangers. Turning 45° toward soft natural light lifts perceived trust by +12 points immediately."
+                "High shadow contrast lifts intrigue (+18%) but quietly signals guardedness to strangers. Turning 45° toward soft natural light lifts perceived trust immediately."
                 if light < 66 and en
-                else "Bóng tương phản mạnh giúp ảnh bí ẩn hơn (+18%) nhưng khiến đối tác mới hơi dè chừng. Xoay mặt 45° đón ánh sáng tự nhiên kéo điểm tin cậy tăng ngay +12 điểm."
+                else "Bóng tương phản mạnh giúp ảnh bí ẩn hơn (+18%) nhưng khiến đối tác mới hơi dè chừng. Xoay mặt 45° đón ánh sáng tự nhiên kéo điểm tin cậy tăng ngay lập tức."
                 if light < 66
                 else "Balanced exposure maximizes approachability; adding gentle background separation behind the shoulders elevates executive authority noticeably."
                 if en
-                else "Ánh sáng đều giúp ghi điểm thiện cảm rất tốt; chỉ cần tách nền nhẹ vùng vai sẽ đẩy độ uy tín lên rõ rệt khi dùng cho ảnh công việc."
+                else "Ánh sáng đều giúp ghi điểm thiện cảm rất tốt; chỉ cần tách nền nhẹ vùng vai và đặt mắt đúng đường 1/3 trên sẽ đẩy độ uy tín lên rõ rệt."
             ),
             "do_list": (
-                ["Face 45° toward soft window light (+12 trust).", "Leave 12% clean headroom above the crown."]
+                ["Face 45° toward soft window light (+12 trust).", "Align eyes on upper-third line with 12% clean headroom."]
                 if en
-                else ["Đón ánh sáng cửa sổ góc 45° (+12 điểm tin cậy).", "Chừa 12% khoảng thoáng trên đỉnh đầu để khung thở tự tin."]
+                else ["Đón ánh sáng cửa sổ góc 45° (+12 điểm tin cậy).", "Đặt mắt ngang đường 1/3 trên và chừa 12% khoảng thoáng trên đầu."]
             ),
             "dont_list": (
                 ["Avoid harsh overhead shadows under eyes.", "Avoid tight chin crops on business profiles."]
@@ -326,11 +375,11 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
             ),
             "addons": [
                 {
-                    "q": "What 10-second edit boosts this photo +14 points?" if en else "2 chỉnh sửa tốn 10 giây tăng ngay +14 điểm cho ảnh này?",
+                    "q": f"What 10-second edit boosts this photo +{gain} points?" if en else f"2 chỉnh sửa tốn 10 giây tăng ngay +{gain} điểm cho ảnh này?",
                     "a": (
-                        "1) Lift facial exposure +8% to remove fatigue cues. 2) Align eyes cleanly on the upper-third line and include shoulder framing."
+                        "1) Lift facial exposure +8% and warm skin highlights slightly to remove fatigue cues. 2) Align eyes cleanly on the upper-third line with full shoulder framing."
                         if en
-                        else "1) Nâng nhẹ độ sáng vùng mặt +8% để xoá cảm giác mệt mỏi. 2) Đặt mắt ngang đường 1/3 trên và lấy rộng hết bờ vai."
+                        else "1) Nâng nhẹ độ sáng vùng mặt +8% và giữ tông da ấm nhẹ để xoá cảm giác mệt mỏi. 2) Đặt mắt ngang đường 1/3 trên và lấy rộng hết bờ vai."
                     ),
                 },
                 {
@@ -348,15 +397,17 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
     bio = max(16, min(72, int(payload.get("real_age") or 26)))
     d_emo = sum(int(a.get("d", 6)) for a in answers) if answers else 22
     d_fin = sum(int(a.get("f", a.get("d", 6))) for a in answers) if answers else 24
+    d_soc = sum(int(a.get("soc", a.get("d", 5))) for a in answers) if answers else 18
     styles = {"secure": 0, "anxious": 0, "avoidant": 0}
     for a in answers:
         st = a.get("st", "secure")
         styles[st] = styles.get(st, 0) + 1
-    top_st = max(styles, key=styles.get) if answers else "secure"
-    mental = max(16, min(76, round(bio + d_emo * 0.45)))
-    fin_age = max(16, min(76, round(bio + d_fin * 0.48)))
+    top_st = max(styles, key=lambda k: styles[k]) if answers else "secure"
+    mental = max(16, min(76, round(bio + d_emo * 0.42)))
+    fin_age = max(16, min(76, round(bio + d_fin * 0.45)))
+    soc_age = max(16, min(76, round(bio + d_soc * 0.36)))
     gap = mental - bio
-    mat = max(50, min(96, round(60 + d_emo * 0.9)))
+    mat = max(48, min(97, round(62 + d_emo * 0.78)))
     gap_txt = (
         (f"+{gap} yrs older" if en else f"Già hơn +{gap} tuổi")
         if gap > 0
@@ -375,21 +426,21 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
         "hero_sub": f"{'Mental Age' if en else 'Tuổi tâm hồn'} · {gap_txt}",
         "title": title_map[top_st],
         "half_free": (
-            f"Your ID reads {bio}, your emotional engine runs at age {mental}, and your financial maturity mirrors age {fin_age}."
+            f"Your ID reads {bio}, your emotional engine runs at age {mental}, financial discipline mirrors {fin_age}, and social pace reads {soc_age}."
             if en
-            else f"Giấy tờ ghi {bio} tuổi, cảm xúc vận hành ở mức {mental} tuổi, còn kỷ luật tài chính tương đương {fin_age} tuổi."
+            else f"Giấy tờ ghi {bio} tuổi, cảm xúc vận hành ở mức {mental} tuổi, kỷ luật tài chính tương đương {fin_age} tuổi, còn nhịp giao tiếp ở mức {soc_age} tuổi."
         ),
         "cliffhanger": (
             "This age gap shields you from naive mistakes — yet quietly fuels 1 repeating blindspot in love and money..."
             if en
             else "Khoảng cách tuổi tâm hồn này giúp bạn tránh sai lầm ngây thơ — nhưng lại âm thầm tạo ra đúng 1 điểm mù lặp lại trong tình cảm & tiền bạc..."
         ),
-        "metrics": {"score": mat, "bio": bio, "mental": mental, "fin_age": fin_age, "style": top_st},
+        "metrics": {"score": mat, "bio": bio, "mental": mental, "fin_age": fin_age, "soc_age": soc_age, "style": top_st},
         "bento": [
             {"l": "Real Age" if en else "Tuổi thật", "v": str(bio), "p": min(100, round(bio * 1.3)), "c": "teal"},
             {"l": "Emotional" if en else "Cảm xúc", "v": str(mental), "p": min(100, round(mental * 1.3)), "c": ""},
             {"l": "Financial" if en else "Tài chính", "v": str(fin_age), "p": min(100, round(fin_age * 1.3)), "c": "green"},
-            {"l": "Composure" if en else "Điềm tĩnh", "v": f"{mat}%", "p": mat, "c": "orange"},
+            {"l": "Social" if en else "Giao tiếp", "v": str(soc_age), "p": min(100, round(soc_age * 1.3)), "c": "orange"},
         ],
         "deep_title": "Your Repeating Blindspot" if en else "50% còn lại: Điểm mù lặp đi lặp lại",
         "deep_text": (
@@ -435,14 +486,14 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
 def mask_result_for_user(result: dict[str, Any], has_main: bool, unlocked_addons: set[int]) -> dict[str, Any]:
     """Server-side paywall enforcement: locked deep text is never sent raw until entitled."""
     out = dict(result)
-    out["main_unlocked"] = has_main
+    out["main_unlocked"] = bool(has_main)
     if not has_main:
         out["deep_text"] = None
         out["do_list"] = []
         out["dont_list"] = []
     masked_addons = []
     for idx, ad in enumerate(result.get("addons", [])):
-        is_open = has_main and (idx in unlocked_addons) or (idx in unlocked_addons)
+        is_open = idx in unlocked_addons
         masked_addons.append({
             "index": idx,
             "q": ad["q"],
@@ -453,6 +504,43 @@ def mask_result_for_user(result: dict[str, Any], has_main: bool, unlocked_addons
     return out
 
 
+def build_sample_guest_profile(app_key: str, persona: str = "resonator", lang: str = "vi") -> tuple[dict[str, Any], str]:
+    en = lang == "en"
+    p = persona if persona in ("architect", "resonator", "catalyst") else "resonator"
+    names = {
+        "architect": ("The Sharp Strategist" if en else "Mẫu Chiến Lược Sắc Bén"),
+        "resonator": ("The Warm Intuitive" if en else "Mẫu Thấu Cảm Ấm Áp"),
+        "catalyst": ("The Bold Builder" if en else "Mẫu Thực Chiến Bứt Phá"),
+    }
+    if app_key == "polarity":
+        ans_map = {
+            "architect": [{"m": 21, "f": 5, "a": 20}] * 6,
+            "resonator": [{"m": 5, "f": 21, "a": 8}] * 6,
+            "catalyst": [{"m": 14, "f": 14, "a": 16}] * 6,
+        }
+        return compute_base_profile("polarity", {"answers": ans_map[p]}, lang=lang), names[p]
+    if app_key == "mindmirror":
+        ans_map = {
+            "architect": [{"s": {"einstein": 26, "edison": 10, "davinci": 14, "tesla": 22}}] * 6,
+            "resonator": [{"s": {"einstein": 14, "edison": 12, "davinci": 28, "tesla": 16}}] * 6,
+            "catalyst": [{"s": {"einstein": 10, "edison": 28, "davinci": 12, "tesla": 14}}] * 6,
+        }
+        return compute_base_profile("mindmirror", {"answers": ans_map[p], "avg_ms": 2100}, lang=lang), names[p]
+    if app_key == "firstglance":
+        pm_map = {
+            "architect": {"light": 78, "contrast": 86, "warmth": 44, "symmetry": 88, "sharpness": 86, "source": "Executive Sample"},
+            "resonator": {"light": 84, "contrast": 60, "warmth": 86, "symmetry": 82, "sharpness": 80, "source": "Warm Sample"},
+            "catalyst": {"light": 68, "contrast": 82, "warmth": 64, "symmetry": 84, "sharpness": 88, "source": "Bold Sample"},
+        }
+        return compute_base_profile("firstglance", {"photo_metrics": pm_map[p]}, lang=lang), names[p]
+    ans_map = {
+        "architect": [{"d": 7, "f": 8, "soc": 6, "st": "avoidant"}] * 6,
+        "resonator": [{"d": 8, "f": 7, "soc": 8, "st": "secure"}] * 6,
+        "catalyst": [{"d": -4, "f": -2, "soc": 2, "st": "anxious"}] * 6,
+    }
+    return compute_base_profile("mindage", {"answers": ans_map[p], "real_age": 26}, lang=lang), names[p]
+
+
 def compute_pair_match(host_res: dict[str, Any], guest_res: dict[str, Any], host_name: str, guest_name: str, lang: str = "vi") -> dict[str, Any]:
     en = lang == "en"
     h_m = host_res.get("metrics", {})
@@ -460,35 +548,62 @@ def compute_pair_match(host_res: dict[str, Any], guest_res: dict[str, Any], host
 
     if host_res.get("app_key") == "polarity" and guest_res.get("app_key") == "polarity":
         diff = abs(int(h_m.get("mp", 60)) - int(g_m.get("mp", 40)))
-        # Complementary polarity scores highest around 25-45% gap
-        score = max(68, min(96, 94 - abs(diff - 30) // 2))
+        score = max(68, min(97, 95 - abs(diff - 30) // 2))
+        comm = max(66, min(96, score - 2 + (4 if diff >= 20 else -3)))
+        stress_sync = max(60, min(94, 88 - abs(diff - 25) // 2))
+        longevity = max(68, min(96, round((score + comm + stress_sync) / 3)))
+        dynamic_label = (
+            ("Magnetic Polarity Complement" if en else "Cặp Cực Bù Trừ Tự Nhiên")
+            if diff >= 22
+            else ("Mirror-Pace Partners" if en else "Cặp Song Hành Cùng Tần Số")
+        )
         strength = (
-            f"{host_name} and {guest_name} balance structure and intuition naturally — covering each other's blind angles."
+            f"{host_name} and {guest_name} balance structure and intuition naturally — covering each other's blind angles under pressure."
             if en
             else f"{host_name} và {guest_name} bù trừ tự nhiên giữa quyết đoán và trực giác — nâng đỡ rất tốt khi có biến cố."
         )
         conflict = (
-            "Under deadline or money stress, one pushes for instant decisions while the other needs quiet emotional space first. Agree on a 15-minute cooldown rule."
+            "Under deadline or money stress, one pushes for instant decisions while the other needs quiet emotional space first. Agree on a 15-minute cooldown rule before locking final calls."
             if en
             else "Khi gặp áp lực tiền bạc hoặc việc gấp, một bên muốn chốt ngay lập tức trong khi bên kia cần không gian lắng lại trước. Luật chung: luôn dành 15 phút hạ nhiệt trước khi chốt."
+        )
+        ritual = (
+            "Weekly 10-minute Sunday check: 1 win, 1 friction, 1 clear ask."
+            if en
+            else "Check-in 10 phút mỗi tối Chủ nhật: 1 điều vui, 1 điểm cấn nhẹ, 1 mong muốn cụ thể."
         )
     else:
         s1 = int(h_m.get("score", 78))
         s2 = int(g_m.get("score", 74))
-        score = max(70, min(95, 92 - abs(s1 - s2) // 2))
+        score = max(70, min(96, 93 - abs(s1 - s2) // 2))
+        comm = max(68, min(96, score + 1))
+        stress_sync = max(64, min(94, score - 5))
+        longevity = max(70, min(95, round((score + comm + stress_sync) / 3)))
+        dynamic_label = "High-Velocity Cognitive Sync" if en else "Đồng Bộ Tư Duy Tốc Độ Cao"
         strength = (
-            f"{host_name} & {guest_name} share strong cognitive cadence ({score}% sync) and read priorities fast."
+            f"{host_name} & {guest_name} share strong cognitive cadence ({score}% sync) and align on priorities without lengthy debate."
             if en
-            else f"{host_name} & {guest_name} có nhịp tư duy đồng bộ cao ({score}%) và hiểu ý nhau rất nhanh."
+            else f"{host_name} & {guest_name} có nhịp tư duy đồng bộ cao ({score}%) và chốt ưu tiên rất nhanh không cần tranh luận dài."
         )
         conflict = (
-            "Both carry unspoken expectations on pacing and personal boundaries. Naming 1 clear rule on money & time prevents recurring friction."
+            "Both carry unspoken expectations on pacing and personal boundaries. Naming 1 clear rule on money & time prevents 80% of recurring friction."
             if en
             else "Cả hai đều có tiêu chuẩn ngầm riêng về nhịp độ và không gian cá nhân nhưng ít nói ra sớm. Thống nhất 1 nguyên tắc rõ về thời gian & tài chính sẽ tránh 80% tranh cãi."
+        )
+        ritual = (
+            "Write shared decisions in 3 bullet lines so zero hidden expectations pile up."
+            if en
+            else "Ghi nhanh mọi thoả thuận chung thành đúng 3 gạch đầu dòng để không tích tụ kỳ vọng ngầm."
         )
 
     return {
         "score": score,
+        "dynamic_label": dynamic_label,
+        "dimensions": [
+            {"label": "Communication" if en else "Nhịp giao tiếp", "score": comm, "tone": ""},
+            {"label": "Stress Sync" if en else "Bù trừ áp lực", "score": stress_sync, "tone": "teal"},
+            {"label": "Long-Term Fit" if en else "Độ bền dài hạn", "score": longevity, "tone": "green"},
+        ],
         "host_name": host_name,
         "guest_name": guest_name,
         "host_title": host_res.get("title", ""),
@@ -500,4 +615,178 @@ def compute_pair_match(host_res: dict[str, Any], guest_res: dict[str, Any], host
             else "Đúng 1 chủ đề ẩn dễ làm hai bạn cãi nhau lặp lại sau 6 tháng..."
         ),
         "conflict_deep": conflict,
+        "ritual": ritual,
+    }
+
+
+def compute_synthesis_blueprint(latest_by_app: dict[str, dict[str, Any]], lang: str = "vi") -> dict[str, Any]:
+    """Combines results from 1..4 MIRRA apps into a unified personal Identity Blueprint."""
+    en = lang == "en"
+    completed = list(latest_by_app.keys())
+    count = len(completed)
+
+    pol = latest_by_app.get("polarity", {}).get("result", {}).get("metrics", {})
+    mm = latest_by_app.get("mindmirror", {}).get("result", {}).get("metrics", {})
+    fg = latest_by_app.get("firstglance", {}).get("result", {}).get("metrics", {})
+    ma = latest_by_app.get("mindage", {}).get("result", {}).get("metrics", {})
+
+    structure = int(pol.get("mp", 64))
+    genius = int(mm.get("score", 76))
+    presence = int(fg.get("score", 78))
+    composure = int(ma.get("score", 74))
+
+    overall_index = round((structure + genius + presence + composure) / 4) if count > 0 else 0
+
+    if count == 0:
+        return {
+            "completed_count": 0,
+            "total_apps": 4,
+            "completed_apps": [],
+            "overall_index": 0,
+            "archetype": "Your MIRRA DNA Awaits" if en else "Bản đồ MIRRA DNA chưa khởi tạo",
+            "tagline": (
+                "Complete at least 1 assessment to generate your cross-app identity radar."
+                if en
+                else "Hoàn thành ít nhất 1 bài đo để hệ thống dựng Bản đồ Tổng thể 4 chiều của riêng bạn."
+            ),
+            "pillars": [
+                {"key": "polarity", "label": "Polarity" if en else "Cấu trúc", "score": 0, "done": False},
+                {"key": "mindmirror", "label": "MindMirror" if en else "Tư duy", "score": 0, "done": False},
+                {"key": "firstglance", "label": "FirstGlance" if en else "Thần thái", "score": 0, "done": False},
+                {"key": "mindage", "label": "MindAge" if en else "Điềm tĩnh", "score": 0, "done": False},
+            ],
+            "superpower": "",
+            "cross_blindspot": "",
+            "weekly_ritual": [],
+        }
+
+    # Determine unified cross-app archetype
+    top_g = mm.get("top_genius", "einstein")
+    if structure >= 62 and top_g in ("einstein", "tesla"):
+        archetype = "The Precision Visionary" if en else "Kiến Trúc Sư Tầm Nhìn"
+        superpower = (
+            "You see clean structure inside noise and naturally project quiet conviction."
+            if en
+            else "Bạn nhìn ra trật tự rõ ràng giữa mớ hỗn độn và tạo niềm tin bằng sự điềm tĩnh sắc bén."
+        )
+        blindspot = (
+            "Over-engineering solo decisions before sharing unfinished thoughts with allies."
+            if en
+            else "Xu hướng tự hoàn thiện mọi thứ một mình quá lâu trước khi mở lòng chia sẻ với đồng đội hoặc người thương."
+        )
+    elif structure <= 42:
+        archetype = "The Magnetic Empath" if en else "Người Dẫn Sóng Cảm Xúc"
+        superpower = (
+            "Your emotional accuracy and warmth open doors faster than hard credentials ever can."
+            if en
+            else "Độ nhạy cảm xúc và thần thái gần gũi giúp bạn mở khoá niềm tin nhanh hơn bất kỳ lý lịch nào."
+        )
+        blindspot = (
+            "Absorbing others' urgency as your own obligation — leaking focus on your #1 goal."
+            if en
+            else "Dễ ôm nỗi lo của người xung quanh thành trách nhiệm của mình, làm phân tán mũi nhọn mục tiêu chính."
+        )
+    else:
+        archetype = "The Adaptive Catalyst" if en else "Chiến Lược Gia Chuyển Hoá"
+        superpower = (
+            "You bridge sharp execution and human empathy — switching gears smoothly across work and life."
+            if en
+            else "Bạn nối mượt giữa thực chiến sắc bén và thấu cảm tinh tế — xoay chuyển linh hoạt từ bàn họp tới đời sống."
+        )
+        blindspot = (
+            "Being capable in every role causes people to lean on you twice as hard unless you declare boundaries."
+            if en
+            else "Làm tốt quá nhiều vai khiến xung quanh mặc định bạn luôn ổn và tự gánh phần khó."
+        )
+
+    tagline = (
+        f"Synthesized from {count}/4 live MIRRA profiles · Identity Sync {overall_index}/100"
+        if en
+        else f"Tổng hợp từ {count}/4 hồ sơ MIRRA thực tế · Chỉ số Tổng hợp {overall_index}/100"
+    )
+
+    ritual = (
+        [
+            "Morning: Lock 1 non-negotiable priority before checking messages.",
+            "Midday: Use a 20-minute buffer before answering high-stakes friction.",
+            "Evening: Log 1 pattern shift in Daily Mirror Pulse.",
+        ]
+        if en
+        else [
+            "Sáng: Chốt đúng 1 ưu tiên sống còn trước khi mở tin nhắn.",
+            "Trưa: Giữ khoảng đệm 20 phút trước mọi quyết định khi cảm xúc đang căng.",
+            "Tối: Chạm 10 giây Daily Mirror Pulse để theo dõi nhịp năng lượng.",
+        ]
+    )
+
+    return {
+        "completed_count": count,
+        "total_apps": 4,
+        "completed_apps": completed,
+        "overall_index": overall_index,
+        "archetype": archetype,
+        "tagline": tagline,
+        "pillars": [
+            {"key": "polarity", "label": "Structure" if en else "Cấu trúc", "score": structure if "polarity" in latest_by_app else 0, "done": "polarity" in latest_by_app},
+            {"key": "mindmirror", "label": "Cognition" if en else "Tư duy", "score": genius if "mindmirror" in latest_by_app else 0, "done": "mindmirror" in latest_by_app},
+            {"key": "firstglance", "label": "Presence" if en else "Thần thái", "score": presence if "firstglance" in latest_by_app else 0, "done": "firstglance" in latest_by_app},
+            {"key": "mindage", "label": "Composure" if en else "Điềm tĩnh", "score": composure if "mindage" in latest_by_app else 0, "done": "mindage" in latest_by_app},
+        ],
+        "superpower": superpower,
+        "cross_blindspot": blindspot,
+        "weekly_ritual": ritual,
+    }
+
+
+def compute_daily_insight(mood_key: str, latest_by_app: dict[str, dict[str, Any]], lang: str = "vi") -> dict[str, Any]:
+    en = lang == "en"
+    has_profile = len(latest_by_app) > 0
+    pol_title = latest_by_app.get("polarity", {}).get("result", {}).get("title", "")
+    suffix = f" ({pol_title})" if pol_title else ""
+
+    catalog = {
+        "focused": {
+            "label": "Sharp & Focused" if en else "Sắc bén · Tập trung",
+            "reflection": (
+                f"High clarity window detected{suffix}. Protect the next 90 minutes for your single hardest decision."
+                if en
+                else f"Cửa sổ minh mẫn đang mở{suffix}. Khoá ngay 90 phút tới cho đúng 1 việc khó và giá trị nhất hôm nay."
+            ),
+            "micro_action": "Turn off notifications for 45 min and ship 1 concrete output." if en else "Tắt thông báo 45 phút và chốt dứt điểm 1 đầu việc có sản phẩm.",
+        },
+        "inspired": {
+            "label": "Creative Surge" if en else "Hứng khởi · Ý tưởng",
+            "reflection": (
+                f"Creative momentum peaks fast{suffix} — capture raw ideas in 3 bullets before editing ruins the spark."
+                if en
+                else f"Sóng sáng tạo đang lên cao{suffix} — ghi nhanh ý tưởng thành 3 gạch đầu dòng trước khi lý trí kịp cắt gọt."
+            ),
+            "micro_action": "Sketch 1 rough prototype or voice memo in under 5 minutes." if en else "Phác ngay 1 bản nháp thô trong dưới 5 phút, chưa cần hoàn hảo.",
+        },
+        "scattered": {
+            "label": "Noisy & Scattered" if en else "Phân tán · Nhiều việc",
+            "reflection": (
+                f"Too many open loops are taxing working memory{suffix}. Cutting 2 low-impact tasks restores immediate calm."
+                if en
+                else f"Quá nhiều việc mở dở đang ngốn pin não bộ{suffix}. Gạch bớt 2 việc kém quan trọng sẽ trả lại nhịp bình tĩnh ngay."
+            ),
+            "micro_action": "Write 3 tasks on paper, cross out 2, finish only #1." if en else "Viết 3 việc ra giấy, gạch thẳng 2 việc và chỉ làm xong đúng việc #1.",
+        },
+        "drained": {
+            "label": "Low Battery" if en else "Hơi cạn năng lượng",
+            "reflection": (
+                f"Decision fatigue is active{suffix}. Postpone major money or relationship calls until tomorrow morning."
+                if en
+                else f"Não bộ đang có dấu hiệu mỏi quyết định{suffix}. Tạm hoãn các chốt lớn về tiền bạc hoặc tình cảm sang sáng mai."
+            ),
+            "micro_action": "Step away from screens for 10 quiet minutes + hydrate." if en else "Rời màn hình 10 phút yên tĩnh, uống nước và không trả lời tin nhắn gấp.",
+        },
+    }
+    item = catalog.get(mood_key, catalog["focused"])
+    return {
+        "mood_key": mood_key if mood_key in catalog else "focused",
+        "label": item["label"],
+        "reflection": item["reflection"],
+        "micro_action": item["micro_action"],
+        "personalized": has_profile,
     }

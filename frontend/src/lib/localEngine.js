@@ -652,7 +652,7 @@ export const localEngine = {
     const st = loadState();
     const asm = st.assessments.find((a) => a.id === body.assessment_id);
     if (!asm) throw new Error("Không tìm thấy hồ sơ gốc.");
-    const code = "MR" + randHex(2).toUpperCase();
+    const code = "MR" + randHex(4).toUpperCase();
     const hostName = (body.host_name || "Bạn").trim().slice(0, 28);
     const shareToken = encodeShareToken({
       c: code,
