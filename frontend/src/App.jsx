@@ -1449,7 +1449,7 @@ export default function App() {
                   <section className="result-stage">
                     <AmbientAurora variant={auroraKey} dark={dark} watermark={hero.num !== null ? String(hero.num) : ""} />
 
-                    <GlassCard live blur={3} className="relative z-10 w-full min-w-0 max-w-full p-5 sm:p-9 grid grid-cols-[minmax(0,1fr)] gap-5">
+                    <GlassCard live blur={3} className="relative z-10 w-full min-w-0 max-w-full p-4 sm:p-9 grid grid-cols-[minmax(0,1fr)] gap-5">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <span className="font-mono-num text-xs font-semibold uppercase tracking-wider opacity-65">
                           {isPolStressed
@@ -1578,7 +1578,7 @@ export default function App() {
                           <GlassButtonGroupSeparator />
                           <GlassButtonGroupItem onClick={() => copySummary(assessment)}>
                             {copiedId === assessment.id ? <CheckIcon /> : <CopyIcon />}
-                            <span>{copiedId === assessment.id ? t.copied : t.copyShort}</span>
+                            <span>{copiedId === assessment.id ? (en ? "OK" : "Xong") : (en ? "Copy" : "Chép")}</span>
                           </GlassButtonGroupItem>
                           </GlassButtonGroup>
                         </div>
