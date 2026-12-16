@@ -40,7 +40,7 @@ export const UI = {
     matchTitle: "Đo Độ Hợp Đôi Thực Tế",
     matchSub: "Tạo mã 6 ký tự từ hồ sơ của bạn để so độ đồng bộ cùng người thương, bạn thân hoặc cộng sự.",
     createCode: "Tạo mã mời",
-    joinCodeTitle: "Nhập mã mời từ người khác",
+    joinCodeTitle: "2. Nhập mã mời từ người khác",
     joinBtn: "Ghép hồ sơ tôi",
     trySampleMatch: "Ghép thử mẫu đối chiếu",
     profileTitle: "Kho hồ sơ đã lưu",
@@ -128,7 +128,7 @@ export const UI = {
     matchTitle: "2-Person Compatibility Match",
     matchSub: "Create a 6-character code to compare sync % with a partner, friend, or co-founder.",
     createCode: "Generate Code",
-    joinCodeTitle: "Join With an Invite Code",
+    joinCodeTitle: "2. Join With an Invite Code",
     joinBtn: "Match My Profile",
     trySampleMatch: "Try Sample Match",
     profileTitle: "Saved Archive",
@@ -563,7 +563,7 @@ export const APPS = {
           { t: "Storytelling rhythm, visual metaphors, and emotional nuance.", s: { einstein: 10, edison: 12, davinci: 28, tesla: 10 } },
           { t: "Hidden macro cycles telegraphing the next 5-year wave.", s: { einstein: 14, edison: 8, davinci: 12, tesla: 28 } }
         ]},
-        { q: "Handed \$200k and one uninterrupted year, you build:", opts: [
+        { q: "Handed $200k and one uninterrupted year, you build:", opts: [
           { t: "A breakthrough framework that rewires how an industry thinks.", s: { einstein: 28, edison: 10, davinci: 12, tesla: 16 } },
           { t: "A mass-appeal product engine generating cashflow by Q2.", s: { einstein: 8, edison: 28, davinci: 12, tesla: 10 } },
           { t: "An iconic craft brand people proudly show off to friends.", s: { einstein: 10, edison: 14, davinci: 28, tesla: 10 } },

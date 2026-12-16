@@ -90,24 +90,24 @@ export function downloadEnhancedPortrait(dataUrl, enhanceBoost) {
 
 const PALETTE = {
   light: {
-    bg: "#fbfbfc",
-    card: "#ffffff",
-    border: "#e5e5ea",
-    ink: "#0b0b0c",
-    sub: "#66666e",
-    muted: "#6e6e75",
-    track: "#ececee",
-    accent: "#3291ff"
+    bg: "#FAFAFC",
+    card: "#FFFFFF",
+    border: "#E2E5EE",
+    ink: "#111318",
+    sub: "#525866",
+    muted: "#636875",
+    track: "#ECEEF4",
+    accent: "#0088FF"
   },
   dark: {
-    bg: "#08090a",
-    card: "#0d0e10",
-    border: "#26272b",
-    ink: "#f4f4f5",
-    sub: "#8e8f98",
-    muted: "#7c7d85",
+    bg: "#0B101D",
+    card: "#131B2E",
+    border: "#25304A",
+    ink: "#F4F6FA",
+    sub: "#94A0B8",
+    muted: "#7D88A1",
     track: "rgba(255,255,255,0.12)",
-    accent: "#3291ff"
+    accent: "#3291FF"
   }
 };
 
@@ -147,13 +147,15 @@ export function downloadStoryPng(result, appName, dark, format = "story") {
   const innerW = right - left;
 
   // Brand tag
+  const brandTxt = /^mirra/i.test(appName) ? appName.toUpperCase() : `MIRRA / ${appName.toUpperCase()}`;
+  ctx.font = '700 24px "Be Vietnam Pro", -apple-system, sans-serif';
+  const pillW = Math.min(innerW, Math.max(260, ctx.measureText(brandTxt).width + 56));
   ctx.fillStyle = p.accent;
   ctx.beginPath();
-  ctx.roundRect(left, cardTop + 56, 336, 54, 27);
+  ctx.roundRect(left, cardTop + 56, pillW, 54, 27);
   ctx.fill();
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = '700 24px "Be Vietnam Pro", -apple-system, sans-serif';
-  ctx.fillText(`MIRRA / ${appName.toUpperCase()}`, left + 26, cardTop + 92);
+  ctx.fillText(brandTxt, left + 26, cardTop + 92);
 
   // Hero metric
   ctx.fillStyle = p.accent;
@@ -162,11 +164,11 @@ export function downloadStoryPng(result, appName, dark, format = "story") {
 
   ctx.fillStyle = p.sub;
   ctx.font = `600 ${isSquare ? 28 : 34}px "Be Vietnam Pro", -apple-system, sans-serif`;
-  ctx.fillText(result.hero_sub || "", left, cardTop + (isSquare ? 286 : 352));
+  const afterSubY = wrapText(ctx, result.hero_sub || "", left, cardTop + (isSquare ? 286 : 352), innerW, isSquare ? 36 : 44);
 
   ctx.fillStyle = p.ink;
   ctx.font = `700 ${isSquare ? 40 : 52}px "Be Vietnam Pro", -apple-system, sans-serif`;
-  const afterTitleY = wrapText(ctx, result.title || "", left, cardTop + (isSquare ? 366 : 454), innerW, isSquare ? 52 : 66);
+  const afterTitleY = wrapText(ctx, result.title || "", left, Math.max(afterSubY + (isSquare ? 42 : 54), cardTop + (isSquare ? 366 : 454)), innerW, isSquare ? 52 : 66);
 
   ctx.fillStyle = p.sub;
   ctx.font = `400 ${isSquare ? 27 : 33}px "Be Vietnam Pro", -apple-system, sans-serif`;
@@ -199,8 +201,9 @@ export function downloadStoryPng(result, appName, dark, format = "story") {
   ctx.font = `600 ${isSquare ? 23 : 27}px "Be Vietnam Pro", -apple-system, sans-serif`;
   ctx.fillText("MIRRA — Self-Discovery Studio", left, cardTop + cardH - 48);
 
+  const slug = appName.toLowerCase().replace(/^mirra\s*/i, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "card";
   const a = document.createElement("a");
-  a.download = `mirra-${appName.toLowerCase()}-${isSquare ? "1x1" : "9x16"}.png`;
+  a.download = `mirra-${slug}-${isSquare ? "1x1" : "9x16"}.png`;
   a.href = c.toDataURL("image/png");
   a.click();
 }

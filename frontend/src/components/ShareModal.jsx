@@ -8,11 +8,16 @@ import { BentoGrid } from "./Visuals";
 export function ShareModal({ shareData, lang = "vi", onClose, onTryApp }) {
   useEffect(() => {
     if (!shareData) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKey = (e) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [shareData, onClose]);
 
   if (!shareData) return null;
@@ -57,6 +62,7 @@ export function ShareModal({ shareData, lang = "vi", onClose, onTryApp }) {
         <GlassButton
           material="tinted"
           size="lg"
+          pull={false}
           className="w-full justify-center bg-[#3291ff] text-white"
           icon={<SparkIcon />}
           iconPosition="start"

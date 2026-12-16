@@ -141,7 +141,8 @@ export function buildAdaptiveProbe(appKey, answers = [], lang = "vi") {
       opts: [
         { t: en ? "Strip the offer to one undeniable core truth nobody else noticed." : "Gọt sạch tính năng phụ, giữ đúng 1 điểm đánh trúng nỗi đau lớn nhất.", s: { einstein: 28, edison: 12, davinci: 15, tesla: 18 } },
         { t: en ? "Put a payment link live tonight and iterate from real buyer replies." : "Đưa link thanh toán lên ngay tối nay rồi sửa trực tiếp theo phản hồi khách.", s: { einstein: 8, edison: 29, davinci: 12, tesla: 10 } },
-        { t: en ? "Craft a visual hook so magnetic people share it on sight." : "Dựng trải nghiệm thị giác cuốn tới mức khách nhìn 3 giây là muốn chia sẻ.", s: { einstein: 12, edison: 14, davinci: 29, tesla: 14 } }
+        { t: en ? "Craft a visual hook so magnetic people share it on sight." : "Dựng trải nghiệm thị giác cuốn tới mức khách nhìn 3 giây là muốn chia sẻ.", s: { einstein: 12, edison: 14, davinci: 29, tesla: 14 } },
+        { t: en ? "Architect a self-compounding system 3–5 years ahead of current norms." : "Kiến trúc 1 hệ thống cốt lõi tự nhân bản vượt chuẩn hiện tại 3–5 năm.", s: { einstein: 14, edison: 10, davinci: 12, tesla: 29 } }
       ]
     };
   }
@@ -153,9 +154,9 @@ export function buildAdaptiveProbe(appKey, answers = [], lang = "vi") {
         ? "Looking back 3 years from now, which personal mistake would sting you most?"
         : "Nhìn lại sau 3 năm nữa, kiểu sai lầm nào khiến bạn thấy tiếc nhất?",
       opts: [
-        { t: en ? "Saying yes to the wrong people just to keep temporary harmony." : "Gật đầu với sai người hoặc sai việc chỉ vì ngại mất lòng.", d: 8, f: 8, st: "secure" },
-        { t: en ? "Over-thinking what others thought instead of moving boldly." : "Quá bận tâm người khác nghĩ gì mà bỏ lỡ thời điểm vàng.", d: -4, f: -3, st: "anxious" },
-        { t: en ? "Staying overly guarded and missing deep partnership leverage." : "Quá phòng thủ tự làm một mình mà bỏ lỡ người đồng hành xứng tầm.", d: 6, f: 7, st: "avoidant" }
+        { t: en ? "Saying yes to the wrong people just to keep temporary harmony." : "Gật đầu với sai người hoặc sai việc chỉ vì ngại mất lòng.", d: 8, f: 8, soc: 8, st: "secure" },
+        { t: en ? "Over-thinking what others thought instead of moving boldly." : "Quá bận tâm người khác nghĩ gì mà bỏ lỡ thời điểm vàng.", d: -4, f: -3, soc: -3, st: "anxious" },
+        { t: en ? "Staying overly guarded and missing deep partnership leverage." : "Quá phòng thủ tự làm một mình mà bỏ lỡ người đồng hành xứng tầm.", d: 6, f: 7, soc: 5, st: "avoidant" }
       ]
     };
   }
@@ -676,12 +677,12 @@ export function buildLensBondAnalysis(matchResult, lens = "love", lang = "vi") {
     };
   }
 
-  // Default: Romantic Love Bond
-  const pull = Math.min(97, Math.max(70, base + 3));
-  const comm = Math.min(95, Math.max(64, base - 2));
-  const repair = Math.min(96, Math.max(66, base + 1));
+  // Default: Romantic Love Bond (keep lensScore anchored to base so donut matches headline %)
+  const pull = Math.min(97, Math.max(68, base + 2));
+  const comm = Math.min(96, Math.max(64, base - 2));
+  const repair = Math.min(96, Math.max(66, base));
   return {
-    lensScore: Math.round((pull + comm + repair) / 3),
+    lensScore: base,
     axes: [
       { label: en ? "Magnetic Polarity Pull" : "Lực hút cảm xúc", val: pull, cls: "" },
       { label: en ? "Emotional Translation" : "Hiểu ý không cần nói nhiều", val: comm, cls: "teal" },

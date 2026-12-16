@@ -223,7 +223,7 @@ export function ProfileView({
         <span className="rivet rivet-br" aria-hidden="true" />
         <div className="row-between">
           <div className="stack-xs">
-            <h1 className="t-h1">{t.profileTitle}</h1>
+            <h2 className="t-h2">{en ? "Saved Assessments" : "Danh sách lần đo"}</h2>
             <span className="t-xs num">
               {en ? `${history.length} saved assessments` : `${history.length} hồ sơ đã lưu`}
             </span>
@@ -310,6 +310,7 @@ export function ProfileView({
                 />
               </div>
               <GlassTabs
+                key={`sort-${dark ? "d" : "l"}`}
                 value={sortBy}
                 onChange={setSortBy}
                 size="sm"
@@ -505,13 +506,14 @@ export function ProfileView({
             <div className="ios-row">
               <div className="stack-xs">
                 <strong className="t-sm ink-strong">{t.darkMode}</strong>
-                <span className="t-xs">{dark ? "Obsidian #08090a" : "Porcelain #fbfbfc"}</span>
+                <span className="t-xs">{dark ? "Deep Navy #0B101D" : "Alabaster #FAFAFC"}</span>
               </div>
               <GlassSwitch checked={dark} onChange={onToggleDark} ariaLabel={t.darkMode} dark={dark} />
             </div>
             <div className="ios-row">
               <strong className="t-sm ink-strong">{t.language}</strong>
               <GlassTabs
+                key={`prof-lang-${dark ? "d" : "l"}`}
                 value={lang}
                 onChange={onChangeLang}
                 size="sm"

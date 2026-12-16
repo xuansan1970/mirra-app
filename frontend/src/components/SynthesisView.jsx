@@ -6,7 +6,6 @@ import { copyText } from "../lib/clipboard";
 import { downloadDnaCardPng } from "../lib/storyExport";
 import { buildCrossTestParadoxes, buildSmartCoachAnswer } from "../lib/intelligence";
 import {
-  GlassButton,
   GlassButtonGroup,
   GlassButtonGroupItem,
   GlassButtonGroupSeparator,
@@ -14,6 +13,7 @@ import {
   GlassCounter,
   GlassTabs
 } from "@/components/liquid-glass";
+import { GlassButton } from "./GlassPrimitives";
 import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { AppGlyph, CheckIcon, CopyIcon, DnaIcon, DownloadIcon, ImageIcon, PrintIcon, PulseIcon, SendIcon } from "./Icons";
 import { IdentityRadarChart, PulseTimeline } from "./Visuals";
@@ -37,21 +37,42 @@ export function SynthesisView({
   const [pickedNuance, setPickedNuance] = useState("");
   const [copied, setCopied] = useState(false);
   const [dnaPrompt, setDnaPrompt] = useState("");
-  const [dnaReplies, setDnaReplies] = useState([]);
+  const [dnaQueryItems, setDnaQueryItems] = useState([]); // { quickIdx: number | null, customQ: string }
 
   const { paradoxes, verdict } = useMemo(() => buildCrossTestParadoxes(history, lang), [history, lang]);
 
-  const dnaQuickPrompts = en
-    ? [
-        "Why do I attract people who drain my energy?",
-        "What is my fastest money or career lever?",
-        "How do I stop overthinking under pressure?"
-      ]
-    : [
-        "Vì sao mình hay hút kiểu người làm cạn pin?",
-        "Đòn bẩy kiếm tiền / sự nghiệp nhanh nhất của mình?",
-        "Làm sao dừng tự gánh & suy nghĩ quá nhiều khi áp lực?"
-      ];
+  const dnaQuickPrompts = useMemo(
+    () =>
+      en
+        ? [
+            "Why do I attract people who drain my energy?",
+            "What is my fastest money or career lever?",
+            "How do I stop overthinking under pressure?"
+          ]
+        : [
+            "Vì sao mình hay hút kiểu người làm cạn pin?",
+            "Đòn bẩy kiếm tiền / sự nghiệp nhanh nhất của mình?",
+            "Làm sao dừng tự gánh & suy nghĩ quá nhiều khi áp lực?"
+          ],
+    [en]
+  );
+
+  const dnaReplies = useMemo(
+    () =>
+      dnaQueryItems.map((item) => {
+        const qText = item.quickIdx != null ? dnaQuickPrompts[item.quickIdx] : item.customQ;
+        const leadRec = history[0];
+        const aText = buildSmartCoachAnswer(
+          leadRec?.app_key || "polarity",
+          leadRec?.result || { title: synthesis?.archetype || "MIRRA DNA", hero_num: `${synthesis?.overall_index || 78}/100` },
+          qText,
+          history,
+          lang
+        );
+        return { q: qText, a: aText };
+      }),
+    [dnaQueryItems, dnaQuickPrompts, history, synthesis, lang]
+  );
 
   async function handleMoodClick(moodKey, nuanceLabel = "") {
     setBusyMood(moodKey);
@@ -71,18 +92,10 @@ export function SynthesisView({
     }
   }
 
-  function handleAskDna(overrideQ) {
+  function handleAskDna(overrideQ, quickIdx = null) {
     const q = (overrideQ ?? dnaPrompt).trim();
     if (q.length < 3) return;
-    const leadRec = history[0];
-    const ans = buildSmartCoachAnswer(
-      leadRec?.app_key || "polarity",
-      leadRec?.result || { title: synthesis?.archetype || "MIRRA DNA", hero_num: `${synthesis?.overall_index || 78}/100` },
-      q,
-      history,
-      lang
-    );
-    setDnaReplies((prev) => [{ q, a: ans }, ...prev].slice(0, 4));
+    setDnaQueryItems((prev) => [{ quickIdx, customQ: q }, ...prev].slice(0, 4));
     if (!overrideQ) setDnaPrompt("");
   }
 
@@ -121,9 +134,10 @@ export function SynthesisView({
               </span>
             </div>
             {completedCount > 0 && (
-              <div className="flex flex-wrap gap-2 max-w-full overflow-x-auto no-print">
-                <GlassButtonGroup size="sm" aria-label="Export DNA">
+              <div className="flex flex-wrap gap-2 max-w-full min-w-0 overflow-x-auto no-print">
+                <GlassButtonGroup key={`dna-exp-${dark ? "d" : "l"}`} material="clear" size="sm" aria-label="Export DNA">
                   <GlassButtonGroupItem
+                    aria-label={t.saveStory}
                     onClick={() => {
                       downloadDnaCardPng(synthesis, dark, "story");
                       onShowToast?.(en ? "Saved DNA Story 9:16." : "Đã tải ảnh DNA Story 9:16.");
@@ -134,6 +148,7 @@ export function SynthesisView({
                   </GlassButtonGroupItem>
                   <GlassButtonGroupSeparator />
                   <GlassButtonGroupItem
+                    aria-label={t.saveSquare}
                     onClick={() => {
                       downloadDnaCardPng(synthesis, dark, "square");
                       onShowToast?.(en ? "Saved DNA Card 1:1." : "Đã tải ảnh DNA 1:1.");
@@ -143,12 +158,12 @@ export function SynthesisView({
                     <span>1:1</span>
                   </GlassButtonGroupItem>
                   <GlassButtonGroupSeparator />
-                  <GlassButtonGroupItem onClick={copyBlueprint}>
+                  <GlassButtonGroupItem aria-label={t.copyShort} onClick={copyBlueprint}>
                     {copied ? <CheckIcon /> : <CopyIcon />}
                     <span>{copied ? (en ? "OK" : "Xong") : (en ? "Copy" : "Chép")}</span>
                   </GlassButtonGroupItem>
                   <GlassButtonGroupSeparator />
-                  <GlassButtonGroupItem onClick={() => window.print()}>
+                  <GlassButtonGroupItem aria-label={t.printPdf} onClick={() => window.print()}>
                     <PrintIcon />
                     <span>PDF</span>
                   </GlassButtonGroupItem>
@@ -252,6 +267,7 @@ export function SynthesisView({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-[var(--i-label2)]">{t.dailySub}</span>
           <GlassTabs
+            key={`mood-mode-${dark ? "d" : "l"}`}
             aria-label="Mood precision"
             size="sm"
             value={moodMode}
@@ -443,7 +459,7 @@ export function SynthesisView({
               key={i}
               type="button"
               className="chip-btn !h-auto !py-1.5 text-left !whitespace-normal"
-              onClick={() => handleAskDna(q)}
+              onClick={() => handleAskDna(q, i)}
             >
               {q}
             </button>

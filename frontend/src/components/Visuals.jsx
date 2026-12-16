@@ -36,20 +36,22 @@ export function QuadrantChart({ mp = 64, ap = 70, stressed = false, stressNote =
             </>
           )}
 
-          <circle
-            cx={cx}
-            cy={cy}
-            r="16"
-            fill={stressed ? "color-mix(in srgb, var(--i-orange) 18%, transparent)" : "color-mix(in srgb, var(--lens-accent) 18%, transparent)"}
-          />
-          <circle
-            cx={cx}
-            cy={cy}
-            r="7"
-            fill={stressed ? "var(--i-orange)" : "var(--lens-accent)"}
-            stroke="var(--i-card)"
-            strokeWidth="2.5"
-          />
+          <g style={{ transform: `translate(${cx}px, ${cy}px)`, transition: "transform 420ms cubic-bezier(0.22,1,0.36,1)" }}>
+            <circle
+              cx="0"
+              cy="0"
+              r="16"
+              fill={stressed ? "color-mix(in srgb, var(--i-orange) 18%, transparent)" : "color-mix(in srgb, var(--lens-accent) 18%, transparent)"}
+            />
+            <circle
+              cx="0"
+              cy="0"
+              r="7"
+              fill={stressed ? "var(--i-orange)" : "var(--lens-accent)"}
+              stroke="var(--i-card)"
+              strokeWidth="2.5"
+            />
+          </g>
         </svg>
       </div>
       <div className="row-between">
@@ -152,9 +154,9 @@ export function MindAgeBars({ bio = 26, mental = 32, finAge = 30, socAge = null,
 }
 
 export function IdentityRadarChart({ pillars = [] }) {
-  const cx = 150;
-  const cy = 122;
-  const maxR = 72;
+  const cx = 170;
+  const cy = 125;
+  const maxR = 66;
   const norm = (idx) => {
     const s = pillars[idx]?.done ? Math.max(20, Math.min(100, pillars[idx].score || 50)) : 18;
     return (s / 100) * maxR;
@@ -167,7 +169,7 @@ export function IdentityRadarChart({ pillars = [] }) {
 
   return (
     <div className="chart-surface">
-      <svg viewBox="0 0 300 244" width="100%" role="img" aria-label="MIRRA 4-Pillar Identity Radar">
+      <svg viewBox="0 0 340 250" width="100%" role="img" aria-label="MIRRA 4-Pillar Identity Radar">
         {[0.33, 0.66, 1].map((scale) => {
           const r = maxR * scale;
           const pts = `${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`;
@@ -202,10 +204,10 @@ export function IdentityRadarChart({ pillars = [] }) {
         <text x={cx} y="24" textAnchor="middle" fill="var(--i-label)" fontSize="11" fontWeight="700">
           {pillars[0]?.label || "Polarity"} {pillars[0]?.done ? `(${pillars[0].score})` : ""}
         </text>
-        <text x="292" y={cy + 4} textAnchor="end" fill="var(--i-label)" fontSize="11" fontWeight="700">
+        <text x="332" y={cy + 4} textAnchor="end" fill="var(--i-label)" fontSize="11" fontWeight="700">
           {pillars[1]?.label || "Cognition"} {pillars[1]?.done ? `(${pillars[1].score})` : ""}
         </text>
-        <text x={cx} y="230" textAnchor="middle" fill="var(--i-label)" fontSize="11" fontWeight="700">
+        <text x={cx} y="236" textAnchor="middle" fill="var(--i-label)" fontSize="11" fontWeight="700">
           {pillars[2]?.label || "Presence"} {pillars[2]?.done ? `(${pillars[2].score})` : ""}
         </text>
         <text x="8" y={cy + 4} textAnchor="start" fill="var(--i-label)" fontSize="11" fontWeight="700">

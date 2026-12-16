@@ -729,6 +729,8 @@ def get_pair(request: Request, code: str, x_device_token: str | None = Header(de
 DIST_DIR = (ROOT_DIR / "frontend" / "dist").resolve()
 if (DIST_DIR / "assets").exists():
     app.mount("/assets", StaticFiles(directory=str(DIST_DIR / "assets")), name="assets")
+if (DIST_DIR / "art").exists():
+    app.mount("/art", StaticFiles(directory=str(DIST_DIR / "art")), name="art")
 
 
 @app.api_route("/{full_path:path}", methods=["GET", "HEAD"])

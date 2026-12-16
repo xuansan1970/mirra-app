@@ -48,6 +48,7 @@ export function PairView({
   const [samplePersona, setSamplePersona] = useState("resonator");
   const [bondLens, setBondLens] = useState("love");
   const [matchResult, setMatchResult] = useState(null);
+  const [activeMatchId, setActiveMatchId] = useState("");
   const [activePairCode, setActivePairCode] = useState(initialCode || "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -119,21 +120,32 @@ export function PairView({
 
   async function handleJoin(useSample = false) {
     let clean = joinCode.trim().toUpperCase();
-    if (!clean && useSample && selectedId) {
-      setErr("");
-      setBusy(true);
-      try {
-        const created = await api.createPair({
-          assessment_id: selectedId,
-          host_name: hostName.trim() || (en ? "You" : "Bạn")
-        });
-        clean = created.code;
-        setCreatedCode(clean);
+    if (useSample) {
+      // Sample Match always uses owner's invite code for selectedId (ignoring unrelated typed joinCode)
+      const existingOwn = createdCode || pairs?.invites?.find((inv) => inv.host_assessment_id === selectedId)?.code;
+      if (existingOwn) {
+        clean = existingOwn;
         setJoinCode(clean);
         setActivePairCode(clean);
-      } catch (e) {
-        setErr(e.message || (en ? "Could not create invite code." : "Không thể tạo mã mời."));
-        setBusy(false);
+      } else if (selectedId) {
+        setErr("");
+        setBusy(true);
+        try {
+          const created = await api.createPair({
+            assessment_id: selectedId,
+            host_name: hostName.trim() || (en ? "You" : "Bạn")
+          });
+          clean = created.code;
+          setCreatedCode(clean);
+          setJoinCode(clean);
+          setActivePairCode(clean);
+        } catch (e) {
+          setErr(e.message || (en ? "Could not create invite code." : "Không thể tạo mã mời."));
+          setBusy(false);
+          return;
+        }
+      } else {
+        setErr(en ? "Complete at least 1 assessment in Explore first." : "Hoàn thành ít nhất 1 bài đo ở tab Khám phá trước.");
         return;
       }
     } else if (!clean) {
@@ -154,6 +166,7 @@ export function PairView({
         lang
       });
       setActivePairCode(res.code);
+      setActiveMatchId(res.match_id || "");
       setMatchResult(res.match);
       onPairsChanged?.();
       onShowToast?.(en ? "Compatibility report ready." : "Đã hoàn thành đối chiếu Hợp đôi.");
@@ -166,7 +179,8 @@ export function PairView({
 
   const inviteUrl = createdCode ? buildAppUrl({ pair: createdCode }) : "";
   const savedMatches = pairs?.matches || [];
-  const matchScoreNum = Number(matchResult?.score || 0);
+  const displayedMatch = (activeMatchId ? savedMatches.find((m) => m.id === activeMatchId)?.match : null) || matchResult;
+  const matchScoreNum = Number(displayedMatch?.score || 0);
   const pairSpec = pricing.pair_deep || { vnd: 29000, usd_cents: 149 };
   const pairPriceText = en ? fmtUsd(pairSpec.usd_cents) : fmtVnd(pairSpec.vnd);
 
@@ -227,9 +241,9 @@ export function PairView({
                     value={selectedId}
                     onChange={(e) => setSelectedId(e.target.value)}
                   >
-                    {history.map((h) => (
+                    {history.map((h, i) => (
                       <option key={h.id} value={h.id}>
-                        {APPS[h.app_key]?.name || h.app_key} · {h.result.hero_num} — {h.result.title}
+                        #{i + 1} · {APPS[h.app_key]?.name || h.app_key} · {h.result.hero_num} — {h.result.title}
                       </option>
                     ))}
                   </select>
@@ -287,8 +301,8 @@ export function PairView({
             <input
               className="input input-code"
               value={joinCode}
-              maxLength={10}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+              maxLength={6}
+              onChange={(e) => setJoinCode(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 6))}
               placeholder="MRXXXX"
             />
             <input
@@ -328,7 +342,7 @@ export function PairView({
               </GlassButton>
               <GlassButton
                 size="md"
-                disabled={busy || (!joinCode.trim() && !selectedId)}
+                disabled={busy || !selectedId}
                 onClick={() => handleJoin(true)}
               >
                 {t.trySampleMatch}
@@ -339,7 +353,7 @@ export function PairView({
       </section>
 
       {/* MATCH REPORT */}
-      {matchResult && (
+      {displayedMatch && (
         <section className="card rail-frame">
           <span className="rivet rivet-tl" aria-hidden="true" />
           <span className="rivet rivet-tr" aria-hidden="true" />
@@ -352,6 +366,7 @@ export function PairView({
               {en ? `Match Report · ${activePairCode}` : `Kết quả Hợp Đôi · ${activePairCode}`}
             </span>
             <GlassTabs
+              key={`lens-${dark ? "d" : "l"}`}
               aria-label="Relationship bond lens"
               size="sm"
               value={bondLens}
@@ -367,7 +382,7 @@ export function PairView({
               icon={<DownloadIcon />}
               iconPosition="start"
               onClick={() => {
-                downloadPairStoryPng(matchResult, activePairCode, dark);
+                downloadPairStoryPng(displayedMatch, activePairCode, dark);
                 onShowToast?.(en ? "Saved Match Story 9:16 PNG" : "Đã tải ảnh Story Hợp đôi 9:16");
               }}
             >
@@ -376,7 +391,7 @@ export function PairView({
           </div>
 
           {(() => {
-            const bond = buildLensBondAnalysis(matchResult, bondLens, lang);
+            const bond = buildLensBondAnalysis(displayedMatch, bondLens, lang);
             return (
               <>
                 <div className="lg-stage-well">
@@ -384,12 +399,12 @@ export function PairView({
                     <div className="stack-sm">
                       <span className="badge badge-blue">
                         <span className="dot" />
-                        {matchResult.dynamic_label || (en ? "Compatibility Index" : "Độ đồng bộ")}
+                        {displayedMatch.dynamic_label || (en ? "Compatibility Index" : "Độ đồng bộ")}
                       </span>
                       <h2 className="t-h1">
-                        {matchResult.host_name} × {matchResult.guest_name}
+                        {displayedMatch.host_name} × {displayedMatch.guest_name}
                       </h2>
-                      <p className="t-body">{matchResult.strength}</p>
+                      <p className="t-body">{displayedMatch.strength}</p>
                     </div>
                     <div className="row-center">
                       <MatchSyncRing score={bond.lensScore || matchScoreNum} />
@@ -430,9 +445,9 @@ export function PairView({
             );
           })()}
 
-          {(matchResult.dimensions || []).length > 0 && (
-            <div className="bento-4">
-              {matchResult.dimensions.map((d, i) => (
+          {(displayedMatch.dimensions || []).length > 0 && (
+            <div className="grid gap-3 sm:grid-cols-3">
+              {displayedMatch.dimensions.map((d, i) => (
                 <div key={i} className="bento-tile">
                   <span className="bento-lbl">{d.label}</span>
                   <strong className="bento-val num">{d.score}%</strong>
@@ -446,26 +461,26 @@ export function PairView({
 
           <div className="grid g2">
             <div className="card-soft">
-              <span className="t-xs">{matchResult.host_name}</span>
-              <strong className="t-h3">{matchResult.host_title}</strong>
+              <span className="t-xs">{displayedMatch.host_name}</span>
+              <strong className="t-h3">{displayedMatch.host_title}</strong>
             </div>
             <div className="card-soft">
-              <span className="t-xs">{matchResult.guest_name}</span>
-              <strong className="t-h3">{matchResult.guest_title}</strong>
+              <span className="t-xs">{displayedMatch.guest_name}</span>
+              <strong className="t-h3">{displayedMatch.guest_title}</strong>
             </div>
           </div>
 
-          <div className="cliffhanger">{matchResult.conflict_teaser}</div>
+          <div className="cliffhanger">{displayedMatch.conflict_teaser}</div>
 
-          {matchResult.deep_unlocked && matchResult.conflict_deep ? (() => {
-            const bond = buildLensBondAnalysis(matchResult, bondLens, lang);
+          {displayedMatch.deep_unlocked && displayedMatch.conflict_deep ? (() => {
+            const bond = buildLensBondAnalysis(displayedMatch, bondLens, lang);
             return (
               <div className="card-success stack-sm">
                 <span className="badge badge-green">
                   <span className="dot" />
                   {en ? "Hidden Conflict Radar · Unlocked" : "Điểm dễ va chạm nhất · Đã mở khoá"}
                 </span>
-                <p className="t-body-strong">{matchResult.conflict_deep}</p>
+                <p className="t-body-strong">{displayedMatch.conflict_deep}</p>
                 <div className="grid gap-3 md:grid-cols-2 pt-1">
                   <div className="card-elevated">
                     <span className="t-label">{en ? "What one says" : "Ý thật khi nói ra"}</span>
@@ -535,7 +550,7 @@ export function PairView({
           </div>
           <div className="stack-xs">
             {savedMatches.map((m) => {
-              const selected = matchResult && activePairCode === m.invite_code && matchResult.guest_name === m.guest_name;
+              const selected = displayedMatch && (activeMatchId === m.id || (activePairCode === m.invite_code && displayedMatch.guest_name === m.guest_name));
               return (
                 <button
                   key={m.id}
@@ -544,6 +559,7 @@ export function PairView({
                   aria-selected={Boolean(selected)}
                   onClick={() => {
                     setActivePairCode(m.invite_code);
+                    setActiveMatchId(m.id);
                     setMatchResult(m.match);
                   }}
                 >

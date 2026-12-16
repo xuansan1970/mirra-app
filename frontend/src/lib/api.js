@@ -30,6 +30,9 @@ export function resetDeviceSession() {
   const fresh = makeRandomToken();
   localStorage.setItem(TOKEN_KEY, fresh);
   localStorage.removeItem("mirra_edge_state_v3");
+  localStorage.removeItem("mirra_vault_state_v6");
+  localStorage.removeItem("mirra_seen_q_v6");
+  localStorage.removeItem("mirra_7day_progress_v5");
   sessionStorage.removeItem("mirra_quiz_draft_v3");
   return fresh;
 }
@@ -134,10 +137,10 @@ export const api = {
       () => reqWithRetry("/api/assess", { method: "POST", body: JSON.stringify(body) }),
       () => edgeApi.assess(body)
     ),
-  getAssessment: (id) =>
+  getAssessment: (id, lang) =>
     runSmart(
       () => reqWithRetry(`/api/assessments/${encodeURIComponent(id)}`, { method: "GET" }).then((r) => r.data),
-      () => edgeApi.getAssessment(id)
+      () => edgeApi.getAssessment(id, lang)
     ),
   saveNote: (id, note) =>
     runSmart(
@@ -164,10 +167,10 @@ export const api = {
       () => reqWithRetry(`/api/share/${encodeURIComponent(slug)}`, { method: "GET" }).then((r) => r.data),
       () => edgeApi.getPublicShare(slug)
     ),
-  deleteAssessment: (id) =>
+  deleteAssessment: (id, lang) =>
     runSmart(
       () => reqWithRetry(`/api/assessments/${encodeURIComponent(id)}`, { method: "DELETE" }).then((r) => r.data),
-      () => edgeApi.deleteAssessment(id)
+      () => edgeApi.deleteAssessment(id, lang)
     ),
   getOrders: () =>
     runSmart(
@@ -189,10 +192,10 @@ export const api = {
       () => reqWithRetry(`/api/orders/${encodeURIComponent(orderId)}/confirm-sandbox`, { method: "POST" }).then((r) => r.data),
       () => edgeApi.confirmSandboxOrder(orderId)
     ),
-  getMyPairs: () =>
+  getMyPairs: (lang) =>
     runSmart(
       () => reqWithRetry("/api/pairs", { method: "GET" }).then((r) => r.data),
-      () => edgeApi.getMyPairs()
+      () => edgeApi.getMyPairs(lang)
     ),
   createPair: (body) =>
     runSmart(

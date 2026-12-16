@@ -43,11 +43,16 @@ export function PaywallSheet({
 
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKey = (e) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -202,11 +207,11 @@ export function PaywallSheet({
                 value={gateway}
                 onChange={setGateway}
                 fullWidth
-                size="md"
+                size="sm"
                 ariaLabel={en ? "Payment method" : "Phương thức thanh toán"}
                 options={[
-                  { value: "payos", label: "VietQR PayOS (VNĐ)" },
-                  { value: "stripe", label: "Card / Apple Pay (USD)" }
+                  { value: "payos", label: "VietQR PayOS" },
+                  { value: "stripe", label: "Card · Apple Pay" }
                 ]}
               />
               <div className="row-between">
@@ -237,6 +242,7 @@ export function PaywallSheet({
             <GlassButton
               material="tinted"
               size="lg"
+              pull={false}
               disabled={busy}
               className="w-full justify-center bg-[#3291ff] text-white"
               onClick={handleStartCheckout}
@@ -287,6 +293,7 @@ export function PaywallSheet({
             <GlassButton
               material="tinted"
               size="lg"
+              pull={false}
               disabled={busy}
               className="w-full justify-center bg-[#3291ff] text-white"
               onClick={handleConfirmSandbox}

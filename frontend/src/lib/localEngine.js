@@ -4,6 +4,41 @@ import { buildSmartCoachAnswer } from "./intelligence";
 
 const STORE_KEY = "mirra_edge_state_v3";
 
+function isEn(lang) {
+  return (lang || localStorage.getItem("mirra_lang") || "vi") === "en";
+}
+
+function msg(vi, en, lang) {
+  return isEn(lang) ? en : vi;
+}
+
+function dailyInsightFor(moodKey, lang = "vi", personalized = false) {
+  const en = isEn(lang);
+  const map = {
+    focused: {
+      label: en ? "Sharp & Focused" : "Sắc bén · Tập trung",
+      reflection: en ? "High clarity window active. Protect 90 minutes for your #1 decision." : "Cửa sổ minh mẫn đang mở. Khoá ngay 90 phút cho đúng 1 việc giá trị nhất hôm nay.",
+      micro_action: en ? "Mute notifications 45 min and finish 1 concrete output." : "Tắt thông báo 45 phút và chốt dứt điểm 1 đầu việc."
+    },
+    inspired: {
+      label: en ? "Creative Surge" : "Hứng khởi · Ý tưởng",
+      reflection: en ? "Creative momentum peaks fast — write 3 bullets before editing." : "Sóng sáng tạo đang lên cao — ghi nhanh 3 gạch đầu dòng trước khi lý trí kịp cắt gọt.",
+      micro_action: en ? "Sketch 1 rough prototype in under 5 minutes." : "Phác ngay 1 bản nháp thô trong dưới 5 phút."
+    },
+    scattered: {
+      label: en ? "Noisy & Scattered" : "Phân tán · Nhiều việc",
+      reflection: en ? "Too many open loops drain focus. Cut 2 low-impact items now." : "Quá nhiều việc mở dở đang ngốn pin. Gạch bớt 2 việc kém quan trọng ngay.",
+      micro_action: en ? "Write 3 tasks, cross out 2, finish #1." : "Viết 3 việc ra giấy, gạch thẳng 2 việc và chỉ làm việc #1."
+    },
+    drained: {
+      label: en ? "Low Battery" : "Hơi cạn năng lượng",
+      reflection: en ? "Decision fatigue is active. Postpone major calls to tomorrow morning." : "Não bộ đang mỏi quyết định. Hoãn các chốt lớn về tiền bạc hoặc tình cảm sang sáng mai.",
+      micro_action: en ? "Step away from screens for 10 quiet minutes." : "Rời màn hình 10 phút yên tĩnh và uống nước."
+    }
+  };
+  return { mood_key: moodKey, ...(map[moodKey] || map.focused), personalized };
+}
+
 export const EDGE_PRICING = {
   polarity_main: { vnd: 49000, usd_cents: 199, app_key: "polarity", label_vi: "Polarity — Mở 50% bản chất ẩn", label_en: "Polarity — Deep Shadow Report" },
   mindmirror_main: { vnd: 69000, usd_cents: 299, app_key: "mindmirror", label_vi: "MindMirror — Mắt xích thiên tài còn thiếu", label_en: "MindMirror — Missing Genius Lever" },
@@ -95,7 +130,7 @@ function maskResult(result, hasMain, unlockedAddons) {
   return out;
 }
 
-function decorate(user, rec) {
+function decorate(user, rec, targetLang = "") {
   const hasMain = hasScope(user, `${rec.app_key}_main`) || hasScope(user, `asm:${rec.id}`);
   const unlocked = new Set();
   for (const idx of [0, 1]) {
@@ -103,16 +138,19 @@ function decorate(user, rec) {
       unlocked.add(idx);
     }
   }
+  const baseResult = targetLang && rec.raw_payload && rec.lang !== targetLang
+    ? computeProfile(rec.app_key, rec.raw_payload, targetLang)
+    : rec.result;
   return {
     id: rec.id,
     share_slug: rec.share_slug,
     app_key: rec.app_key,
-    lang: rec.lang,
+    lang: targetLang || rec.lang,
     ai_source: rec.ai_source,
     note: rec.note || "",
     custom_qa: rec.custom_qa || [],
     created_at: rec.created_at,
-    result: maskResult(rec.result, hasMain, unlocked)
+    result: maskResult(baseResult, hasMain, unlocked)
   };
 }
 
@@ -456,7 +494,8 @@ function computeSynthesis(assessments, lang = "vi") {
   };
 }
 
-function computeDailyState(checkins) {
+function computeDailyState(checkins, lang = "", hasAssessments = false) {
+  const effLang = lang || (isEn() ? "en" : "vi");
   const sorted = [...checkins].sort((a, b) => b.date.localeCompare(a.date));
   const today = todayVn();
   const toDayNum = (s) => Math.floor(new Date(s + "T00:00:00Z").getTime() / 86400000);
@@ -474,8 +513,12 @@ function computeDailyState(checkins) {
   for (let i = 1; i < uniq.length; i++) {
     if (uniq[i - 1] - uniq[i] === 1) { run += 1; longest = Math.max(longest, run); } else run = 1;
   }
+  const rawToday = sorted.find((x) => x.date === today) || null;
+  const todayLocalized = rawToday
+    ? { ...rawToday, insight: dailyInsightFor(rawToday.mood_key, effLang, hasAssessments) }
+    : null;
   return {
-    today: sorted.find((x) => x.date === today) || null,
+    today: todayLocalized,
     streak,
     longest_streak: longest,
     total_checkins: sorted.length,
@@ -648,6 +691,27 @@ function decoratePairMatch(user, code, m) {
   return { ...m, deep_unlocked: unlocked, conflict_deep: unlocked ? m.conflict_deep : null, ritual: unlocked ? m.ritual : null };
 }
 
+function localizeSavedMatch(st, pm, effLang) {
+  let raw = pm.match;
+  if (pm.match_inputs && pm.match_lang !== effLang) {
+    const mi = pm.match_inputs;
+    const hAsm = st.assessments.find((x) => x.id === mi.host_asm_id);
+    const hRes = hAsm?.raw_payload ? computeProfile(mi.app_key, hAsm.raw_payload, effLang) : mi.host_res;
+    let gRes = mi.guest_res;
+    let gName = pm.guest_name;
+    if (pm.is_sample && pm.sample_persona) {
+      const [sRes, sName] = buildSampleGuest(mi.app_key, pm.sample_persona, effLang);
+      gRes = sRes;
+      if (!pm.guest_name_custom) gName = sName;
+    } else if (mi.guest_asm_id) {
+      const gAsm = st.assessments.find((x) => x.id === mi.guest_asm_id);
+      if (gAsm?.raw_payload) gRes = computeProfile(mi.app_key, gAsm.raw_payload, effLang);
+    }
+    raw = computeEdgePairMatch(hRes, gRes, pm.host_name, gName, effLang);
+  }
+  return decoratePairMatch(st.user, pm.invite_code, raw);
+}
+
 export const edgeApi = {
   async getSession(lang = "vi") {
     const st = loadState();
@@ -656,13 +720,13 @@ export const edgeApi = {
       user: st.user,
       pricing: EDGE_PRICING,
       capabilities: { ai_mode: "edge_engine", ai_model: "mirra-edge-v3", stripe_live: false, payos_live: false, free_quota: st.user.free_quota, version: "3.0.0" },
-      history: st.assessments.map((r) => decorate(st.user, r)),
+      history: st.assessments.map((r) => decorate(st.user, r, effLang)),
       orders: st.orders,
       synthesis: computeSynthesis(st.assessments, effLang),
-      daily: computeDailyState(st.dailyCheckins),
+      daily: computeDailyState(st.dailyCheckins, effLang, st.assessments.length > 0),
       pairs: {
         invites: Object.values(st.pairs),
-        matches: st.pairMatches.map((pm) => ({ ...pm, match: decoratePairMatch(st.user, pm.invite_code, pm.match) }))
+        matches: st.pairMatches.map((pm) => ({ ...pm, match: localizeSavedMatch(st, pm, effLang) }))
       }
     };
   },
@@ -684,13 +748,18 @@ export const edgeApi = {
         restored: true,
         restored_count: 0,
         user: st.user,
-        history: st.assessments.map((r) => decorate(st.user, r)),
+        history: st.assessments.map((r) => decorate(st.user, r, lang)),
         orders: st.orders,
         synthesis: computeSynthesis(st.assessments, lang),
-        daily: computeDailyState(st.dailyCheckins)
+        daily: computeDailyState(st.dailyCheckins, lang, st.assessments.length > 0)
       };
     }
-    throw new Error("Ở chế độ ngoại tuyến (Edge), mã khôi phục chỉ đối chiếu trên máy chủ chính.");
+    throw new Error(
+      msg(
+        "Ở chế độ ngoại tuyến (Edge), mã khôi phục chỉ đối chiếu trên máy chủ chính.",
+        "In offline Edge mode, recovery keys are verified on the main sync server."
+      )
+    );
   },
 
   async getSynthesis(lang = "vi") {
@@ -700,23 +769,21 @@ export const edgeApi = {
 
   async getDaily() {
     const st = loadState();
-    return { daily: computeDailyState(st.dailyCheckins) };
+    return { daily: computeDailyState(st.dailyCheckins, undefined, st.assessments.length > 0) };
   },
 
   async postDaily(moodKey, lang = "vi") {
     const st = loadState();
-    const en = lang === "en";
-    const map = {
-      focused: { label: en ? "Sharp & Focused" : "Sắc bén · Tập trung", reflection: en ? "High clarity window active. Protect 90 minutes for your #1 decision." : "Cửa sổ minh mẫn đang mở. Khoá ngay 90 phút cho đúng 1 việc giá trị nhất hôm nay.", micro_action: en ? "Mute notifications 45 min and finish 1 concrete output." : "Tắt thông báo 45 phút và chốt dứt điểm 1 đầu việc." },
-      inspired: { label: en ? "Creative Surge" : "Hứng khởi · Ý tưởng", reflection: en ? "Creative momentum peaks fast — write 3 bullets before editing." : "Sóng sáng tạo đang lên cao — ghi nhanh 3 gạch đầu dòng trước khi lý trí kịp cắt gọt.", micro_action: en ? "Sketch 1 rough prototype in under 5 minutes." : "Phác ngay 1 bản nháp thô trong dưới 5 phút." },
-      scattered: { label: en ? "Noisy & Scattered" : "Phân tán · Nhiều việc", reflection: en ? "Too many open loops drain focus. Cut 2 low-impact items now." : "Quá nhiều việc mở dở đang ngốn pin. Gạch bớt 2 việc kém quan trọng ngay.", micro_action: en ? "Write 3 tasks, cross out 2, finish #1." : "Viết 3 việc ra giấy, gạch thẳng 2 việc và chỉ làm việc #1." },
-      drained: { label: en ? "Low Battery" : "Hơi cạn năng lượng", reflection: en ? "Decision fatigue is active. Postpone major calls to tomorrow morning." : "Não bộ đang mỏi quyết định. Hoãn các chốt lớn về tiền bạc hoặc tình cảm sang sáng mai.", micro_action: en ? "Step away from screens for 10 quiet minutes." : "Rời màn hình 10 phút yên tĩnh và uống nước." }
-    };
     const today = todayVn();
-    const entry = { date: today, mood_key: moodKey, insight: { mood_key: moodKey, ...(map[moodKey] || map.focused), personalized: st.assessments.length > 0 }, created_at: nowVn() };
+    const entry = {
+      date: today,
+      mood_key: moodKey,
+      insight: dailyInsightFor(moodKey, lang, st.assessments.length > 0),
+      created_at: nowVn()
+    };
     st.dailyCheckins = [entry, ...st.dailyCheckins.filter((x) => x.date !== today)];
     saveState(st);
-    return { daily: computeDailyState(st.dailyCheckins) };
+    return { daily: computeDailyState(st.dailyCheckins, lang, st.assessments.length > 0) };
   },
 
   async assess(body) {
@@ -724,63 +791,76 @@ export const edgeApi = {
     if (!st.user.pro_unlimited && st.user.used_runs >= st.user.free_quota) {
       return { status: 402, data: { error: "quota_exceeded", used_runs: st.user.used_runs, free_quota: st.user.free_quota } };
     }
-    const result = computeProfile(body.app_key, body, body.lang || "vi");
+    const effLang = body.lang || "vi";
+    const result = computeProfile(body.app_key, body, effLang);
+    const rawPayload = {
+      app_key: body.app_key,
+      answers: body.answers,
+      avg_ms: body.avg_ms,
+      real_age: body.real_age,
+      photo_metrics: body.photo_metrics
+    };
     const rec = {
       id: "asm_" + randHex(8),
       share_slug: randHex(4).toUpperCase(),
       user_id: st.user.id,
       app_key: body.app_key,
-      lang: body.lang || "vi",
+      lang: effLang,
       ai_source: "mirra_edge",
       note: "",
       custom_qa: [],
       created_at: nowVn(),
+      raw_payload: rawPayload,
       result
     };
     st.assessments.unshift(rec);
     st.user.used_runs += 1;
     saveState(st);
-    return { status: 200, data: { user: st.user, assessment: decorate(st.user, rec), synthesis: computeSynthesis(st.assessments, body.lang || "vi") } };
+    return { status: 200, data: { user: st.user, assessment: decorate(st.user, rec, effLang), synthesis: computeSynthesis(st.assessments, effLang) } };
   },
 
-  async getAssessment(id) {
+  async getAssessment(id, lang = "") {
     const st = loadState();
+    const effLang = lang || (isEn() ? "en" : "vi");
     const rec = st.assessments.find((x) => x.id === id || x.share_slug === id);
-    if (!rec) throw new Error("Không tìm thấy hồ sơ.");
-    return { assessment: decorate(st.user, rec) };
+    if (!rec) throw new Error(msg("Không tìm thấy hồ sơ.", "Assessment not found.", effLang));
+    return { assessment: decorate(st.user, rec, effLang) };
   },
 
   async saveNote(id, note) {
     const st = loadState();
     const rec = st.assessments.find((x) => x.id === id);
-    if (!rec) throw new Error("Không tìm thấy hồ sơ.");
+    if (!rec) throw new Error(msg("Không tìm thấy hồ sơ.", "Assessment not found."));
     rec.note = String(note || "").trim().slice(0, 500);
     saveState(st);
-    return { assessment: decorate(st.user, rec) };
+    return { assessment: decorate(st.user, rec, isEn() ? "en" : "vi") };
   },
 
   async askFollowup(id, question, lang = "vi") {
     const st = loadState();
     const rec = st.assessments.find((x) => x.id === id);
-    if (!rec) throw new Error("Không tìm thấy hồ sơ.");
+    if (!rec) throw new Error(msg("Không tìm thấy hồ sơ.", "Assessment not found.", lang));
     const hasMain = hasScope(st.user, `${rec.app_key}_main`) || hasScope(st.user, `asm:${rec.id}`);
     rec.custom_qa = rec.custom_qa || [];
     if (!hasMain && rec.custom_qa.length >= 1) {
       return { status: 402, data: { error: "coach_quota_exceeded" } };
     }
-    const answer = buildSmartCoachAnswer(rec.app_key, rec.result, question, st.assessments, lang);
+    const dec = decorate(st.user, rec, lang);
+    const answer = buildSmartCoachAnswer(rec.app_key, dec.result, question, st.assessments, lang);
     rec.custom_qa.push({ q: question.trim(), a: answer, source: "mirra_v5_coach", created_at: nowVn() });
     saveState(st);
-    return { status: 200, data: { custom_qa: rec.custom_qa, assessment: decorate(st.user, rec) } };
+    return { status: 200, data: { custom_qa: rec.custom_qa, assessment: decorate(st.user, rec, lang) } };
   },
 
   async compareAssessments(aId, bId, lang = "vi") {
     const st = loadState();
     const a = st.assessments.find((x) => x.id === aId);
     const b = st.assessments.find((x) => x.id === bId);
-    if (!a || !b || a.app_key !== b.app_key) throw new Error("Chỉ so sánh được 2 lần đo cùng ứng dụng.");
+    if (!a || !b || a.app_key !== b.app_key) {
+      throw new Error(msg("Chỉ so sánh được 2 lần đo cùng ứng dụng.", "Select 2 runs from the same assessment.", lang));
+    }
     const [older, newer] = a.created_at <= b.created_at ? [a, b] : [b, a];
-    return { comparison: computeDiff(older, newer, lang) };
+    return { comparison: computeDiff(decorate(st.user, older, lang), decorate(st.user, newer, lang), lang) };
   },
 
   async exportData(lang = "vi") {
@@ -791,8 +871,8 @@ export const edgeApi = {
       version: "3.0.0",
       profile: safeUser,
       synthesis: computeSynthesis(st.assessments, lang),
-      daily: computeDailyState(st.dailyCheckins),
-      assessments: st.assessments.map((r) => decorate(st.user, r)),
+      daily: computeDailyState(st.dailyCheckins, lang, st.assessments.length > 0),
+      assessments: st.assessments.map((r) => decorate(st.user, r, lang)),
       orders: st.orders
     };
   },
@@ -800,15 +880,16 @@ export const edgeApi = {
   async getPublicShare(slug) {
     const st = loadState();
     const rec = st.assessments.find((x) => x.share_slug === slug.toUpperCase());
-    if (!rec) throw new Error("Link chia sẻ không tồn tại.");
+    if (!rec) throw new Error(msg("Link chia sẻ không tồn tại.", "Share link not found."));
     return { share: { share_slug: rec.share_slug, app_key: rec.app_key, lang: rec.lang, created_at: rec.created_at, result: maskResult(rec.result, false, new Set()) } };
   },
 
-  async deleteAssessment(id) {
+  async deleteAssessment(id, lang = "") {
     const st = loadState();
+    const effLang = lang || (isEn() ? "en" : "vi");
     st.assessments = st.assessments.filter((x) => x.id !== id);
     saveState(st);
-    return { deleted: true };
+    return { deleted: true, synthesis: computeSynthesis(st.assessments, effLang) };
   },
 
   async getOrders() { return { orders: loadState().orders }; },
@@ -841,56 +922,85 @@ export const edgeApi = {
 
   async confirmSandboxOrder(orderId) {
     const st = loadState();
+    const effLang = isEn() ? "en" : "vi";
     const ord = st.orders.find((o) => o.id === orderId);
-    if (!ord) throw new Error("Không tìm thấy đơn hàng.");
+    if (!ord) throw new Error(msg("Không tìm thấy đơn hàng.", "Order not found.", effLang));
     ord.status = "paid";
     ord.paid_at = nowVn();
     if (ord.scope_key === "pro_unlimited") st.user.pro_unlimited = true;
     if (!st.user.entitlements.includes(ord.scope_key)) st.user.entitlements.push(ord.scope_key);
     saveState(st);
-    return { order: ord, user: st.user, orders: st.orders, history: st.assessments.map((r) => decorate(st.user, r)) };
+    return { order: ord, user: st.user, orders: st.orders, history: st.assessments.map((r) => decorate(st.user, r, effLang)) };
   },
 
-  async getMyPairs() {
+  async getMyPairs(lang = "") {
     const st = loadState();
+    const effLang = lang || (isEn() ? "en" : "vi");
     return {
       invites: Object.values(st.pairs),
-      matches: st.pairMatches.map((pm) => ({ ...pm, match: decoratePairMatch(st.user, pm.invite_code, pm.match) }))
+      matches: st.pairMatches.map((pm) => ({ ...pm, match: localizeSavedMatch(st, pm, effLang) }))
     };
   },
 
   async createPair(body) {
     const st = loadState();
     const asm = st.assessments.find((x) => x.id === body.assessment_id);
-    if (!asm) throw new Error("Không tìm thấy hồ sơ gốc.");
+    if (!asm) throw new Error(msg("Không tìm thấy hồ sơ gốc.", "Source profile not found."));
     const code = "MR" + randHex(4).toUpperCase();
-    st.pairs[code] = { code, host_assessment_id: asm.id, host_name: body.host_name || "Bạn", app_key: asm.app_key, created_at: nowVn(), match_count: 0 };
+    st.pairs[code] = { code, host_assessment_id: asm.id, host_name: body.host_name || msg("Bạn", "You"), app_key: asm.app_key, created_at: nowVn(), match_count: 0 };
     saveState(st);
     return { code, app_key: asm.app_key };
   },
 
   async joinPair(code, body) {
     const st = loadState();
+    const effLang = body.lang === "en" ? "en" : "vi";
     const clean = code.trim().toUpperCase();
     const inv = st.pairs[clean];
-    if (!inv) throw new Error("Mã hợp đôi không tồn tại.");
+    if (!inv) throw new Error(msg("Mã hợp đôi không tồn tại.", "Invite code not found.", effLang));
     const hostAsm = st.assessments.find((x) => x.id === inv.host_assessment_id);
-    if (!hostAsm) throw new Error("Hồ sơ chủ phòng không còn tồn tại.");
-    const effLang = body.lang === "en" ? "en" : "vi";
-    let guestRes, guestName;
+    if (!hostAsm) throw new Error(msg("Hồ sơ chủ phòng không còn tồn tại.", "Host profile no longer exists.", effLang));
+    const hostDec = decorate(st.user, hostAsm, effLang);
+    let guestRes, guestName, effPersona = body.sample_persona || "resonator";
     if (body.use_sample || !body.assessment_id) {
-      const [sRes, sName] = buildSampleGuest(inv.app_key, body.sample_persona, effLang);
+      if (inv.app_key === "mindage") {
+        const styleToPersona = { secure: "resonator", avoidant: "architect", anxious: "catalyst" };
+        if (styleToPersona[hostDec.result?.metrics?.style] === effPersona) {
+          const rot = { resonator: "architect", architect: "catalyst", catalyst: "resonator" };
+          effPersona = rot[effPersona] || "architect";
+        }
+      }
+      const [sRes, sName] = buildSampleGuest(inv.app_key, effPersona, effLang);
       guestRes = sRes;
       guestName = (body.guest_name || "").trim().slice(0, 28) || sName;
     } else {
       const guestAsm = st.assessments.find((x) => x.id === body.assessment_id);
-      if (!guestAsm) throw new Error("Hãy hoàn thành bài đo của bạn trước khi ghép mã.");
-      if (guestAsm.app_key !== inv.app_key) throw new Error("Hồ sơ ghép cần thuộc cùng ứng dụng với mã mời.");
-      guestRes = guestAsm.result;
+      if (!guestAsm) throw new Error(msg("Hãy hoàn thành bài đo của bạn trước khi ghép mã.", "Complete an assessment before matching.", effLang));
+      if (guestAsm.app_key !== inv.app_key) throw new Error(msg("Hồ sơ ghép cần thuộc cùng ứng dụng với mã mời.", "Both profiles must be from the same lens.", effLang));
+      guestRes = decorate(st.user, guestAsm, effLang).result;
       guestName = (body.guest_name || "").trim().slice(0, 28) || (effLang === "en" ? "Partner" : "Người ấy");
     }
-    const match = computeEdgePairMatch(hostAsm.result, guestRes, inv.host_name, guestName, effLang);
-    const saved = { id: "pm_" + randHex(6), invite_code: clean, host_name: inv.host_name, guest_name: match.guest_name, app_key: inv.app_key, is_sample: Boolean(body.use_sample || !body.assessment_id), match, created_at: nowVn() };
+    const match = computeEdgePairMatch(hostDec.result, guestRes, inv.host_name, guestName, effLang);
+    const saved = {
+      id: "pm_" + randHex(6),
+      invite_code: clean,
+      host_name: inv.host_name,
+      guest_name: match.guest_name,
+      guest_name_custom: (body.guest_name || "").trim().slice(0, 28),
+      app_key: inv.app_key,
+      is_sample: Boolean(body.use_sample || !body.assessment_id),
+      sample_persona: effPersona,
+      match_lang: effLang,
+      match_inputs: {
+        app_key: inv.app_key,
+        host_asm_id: hostAsm.id,
+        guest_asm_id: body.use_sample ? null : body.assessment_id || null,
+        host_res: hostDec.result,
+        guest_res: guestRes
+      },
+      match,
+      created_at: nowVn()
+    };
     st.pairMatches.unshift(saved);
     inv.match_count = (inv.match_count || 0) + 1;
     saveState(st);
@@ -899,10 +1009,11 @@ export const edgeApi = {
 
   async getPair(code) {
     const st = loadState();
+    const effLang = isEn() ? "en" : "vi";
     const clean = code.trim().toUpperCase();
     const inv = st.pairs[clean];
-    if (!inv) throw new Error("Không tìm thấy mã hợp đôi.");
-    const list = st.pairMatches.filter((m) => m.invite_code === clean).map((m) => ({ ...m, match: decoratePairMatch(st.user, clean, m.match) }));
+    if (!inv) throw new Error(msg("Không tìm thấy mã hợp đôi.", "Invite code not found.", effLang));
+    const list = st.pairMatches.filter((m) => m.invite_code === clean).map((m) => ({ ...m, match: localizeSavedMatch(st, m, effLang) }));
     return { code: clean, host_name: inv.host_name, app_key: inv.app_key, match: list[0]?.match || null, matches: list };
   }
 };

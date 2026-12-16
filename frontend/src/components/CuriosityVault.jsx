@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   CURIOSITY_PACKS,
   RAPID_DILEMMAS,
@@ -8,11 +8,11 @@ import {
 import { copyText } from "../lib/clipboard";
 import { downloadStoryPng } from "../lib/storyExport";
 import {
-  GlassButton,
   GlassCard,
   GlassCounter,
   GlassTabs
 } from "@/components/liquid-glass";
+import { GlassButton } from "./GlassPrimitives";
 import { AmbientAurora } from "./LiquidBackdrop";
 import { CheckIcon, CloseIcon, CopyIcon, DownloadIcon, LockIcon } from "./Icons";
 
@@ -74,13 +74,18 @@ export function CuriosityVault({
   function openPack(packId) {
     setActivePackId(packId);
     setLevelFilter(0);
-    setBlindMode(packId === "latenight");
+    const isLN = packId === "latenight";
+    setBlindMode(isLN);
     setBlindStep("p1");
     setBlindP1("");
     setBlindP2("");
     const pack = CURIOSITY_PACKS.find((p) => p.id === packId);
-    const firstUnseen = pack ? pack.cards.findIndex((c) => !answeredCards[c.id]) : 0;
-    setCardIdx(firstUnseen >= 0 ? firstUnseen : 0);
+    if (isLN) {
+      setCardIdx(0);
+    } else {
+      const firstUnseen = pack ? pack.cards.findIndex((c) => !answeredCards[c.id]) : 0;
+      setCardIdx(firstUnseen >= 0 ? firstUnseen : 0);
+    }
   }
 
   function pickCardOption(card, choice) {
@@ -155,6 +160,19 @@ export function CuriosityVault({
     setRapidIdx((i) => (i + 1) % RAPID_DILEMMAS.length);
   }
 
+  useEffect(() => {
+    if (vaultTab !== "rapid") return;
+    const onKey = (e) => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      const k = e.key.toLowerCase();
+      if (k === "1" || k === "a") pickRapid("A");
+      else if (k === "2" || k === "b") pickRapid("B");
+      else if (k === "enter" || k === "arrowright") nextRapid();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   const savedCardObjects = useMemo(() => {
     const out = [];
     for (const p of CURIOSITY_PACKS) {
@@ -168,15 +186,15 @@ export function CuriosityVault({
   const levelLabels = en
     ? [
         { value: "0", label: "All 12" },
-        { value: "1", label: "L1 · Spark" },
-        { value: "2", label: "L2 · Deep" },
-        { value: "3", label: "L3 · Raw" }
+        { value: "1", label: "L1" },
+        { value: "2", label: "L2" },
+        { value: "3", label: "L3" }
       ]
     : [
-        { value: "0", label: "Cả 12 thẻ" },
-        { value: "1", label: "Cấp 1 · Phá băng" },
-        { value: "2", label: "Cấp 2 · Chạm sâu" },
-        { value: "3", label: "Cấp 3 · Trần trụi" }
+        { value: "0", label: "Cả 12" },
+        { value: "1", label: "Cấp 1" },
+        { value: "2", label: "Cấp 2" },
+        { value: "3", label: "Cấp 3" }
       ];
 
   return (
@@ -207,20 +225,23 @@ export function CuriosityVault({
           </p>
         </div>
 
-        <GlassTabs
-          aria-label="Curiosity vault mode"
-          size="md"
-          value={vaultTab}
-          onValueChange={(v) => {
-            setVaultTab(v);
-            if (v !== "packs") setActivePackId("");
-          }}
-          options={[
-            { value: "packs", label: en ? "6 Topic Decks (72)" : "6 Bộ Chủ Đề (72)" },
-            { value: "rapid", label: en ? "1-Sec Reflex (30)" : "Chọn Nhanh 1s (30)" },
-            { value: "saved", label: savedCards.length > 0 ? `${en ? "Saved" : "Đã lưu"} (${savedCards.length})` : (en ? "Saved" : "Đã lưu") }
-          ]}
-        />
+        <div className="max-w-full min-w-0 overflow-x-auto">
+          <GlassTabs
+            key={`vault-tabs-${dark ? "d" : "l"}`}
+            aria-label="Curiosity vault mode"
+            size="sm"
+            value={vaultTab}
+            onValueChange={(v) => {
+              setVaultTab(v);
+              if (v !== "packs") setActivePackId("");
+            }}
+            options={[
+              { value: "packs", label: en ? "6 Decks" : "6 Bộ Thẻ" },
+              { value: "rapid", label: en ? "1s Reflex" : "Chọn 1s" },
+              { value: "saved", label: savedCards.length > 0 ? `${en ? "Saved" : "Đã lưu"} (${savedCards.length})` : (en ? "Saved" : "Đã lưu") }
+            ]}
+          />
+        </div>
       </div>
 
       {/* MODE A: 6 VISUAL TOPIC DECKS GALLERY OR ACTIVE IMMERSIVE DECK STAGE */}
@@ -290,10 +311,10 @@ export function CuriosityVault({
             <AmbientAurora
               variant={activePack.id}
               dark={dark}
-              watermark={`0${cardIdx + 1}`}
+              watermark={String(cardIdx + 1).padStart(2, "0")}
             />
 
-            <GlassCard live blur={3} className="relative z-10 w-full min-w-0 max-w-full p-5 sm:p-8 grid grid-cols-[minmax(0,1fr)] gap-5">
+            <GlassCard live blur={3} className="relative z-10 w-full min-w-0 max-w-full p-4 sm:p-8 grid grid-cols-[minmax(0,1fr)] gap-5">
               {/* Deck Header Controls */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -311,10 +332,16 @@ export function CuriosityVault({
                     className={`chip-btn ${blindMode ? "is-on" : ""}`}
                     aria-pressed={blindMode}
                     onClick={() => {
-                      setBlindMode((b) => !b);
+                      const nextBlind = !blindMode;
+                      setBlindMode(nextBlind);
                       setBlindStep("p1");
                       setBlindP1("");
                       setBlindP2("");
+                      if (nextBlind && !answeredCards[curCard.id]) {
+                        // stay on cur card cleanly
+                      } else if (nextBlind) {
+                        setCardIdx(0);
+                      }
                     }}
                   >
                     {blindMode
@@ -324,7 +351,7 @@ export function CuriosityVault({
                   <GlassButton
                     size="sm"
                     className="w-8 !px-0"
-                    aria-label="Close deck"
+                    aria-label={en ? "Close deck" : "Đóng bộ thẻ"}
                     icon={<CloseIcon />}
                     onClick={() => setActivePackId("")}
                   />
@@ -332,8 +359,9 @@ export function CuriosityVault({
               </div>
 
               {/* 3-Level Depth Escalator (WNRS Mechanic) */}
-              <div className="max-w-full overflow-x-auto">
+              <div className="max-w-full min-w-0 overflow-x-auto">
                 <GlassTabs
+                  key={`lvl-${dark ? "d" : "l"}`}
                   aria-label="Card depth level"
                   size="sm"
                   value={String(levelFilter)}
@@ -362,6 +390,14 @@ export function CuriosityVault({
                   <span className="font-mono-num text-[11px] font-semibold uppercase tracking-wider opacity-60">
                     {copy.trait}
                   </span>
+                  {blindMode && blindStep !== "reveal" && (
+                    <span className="badge badge-blue">
+                      <span className="dot" />
+                      {blindStep === "p1"
+                        ? (en ? "Turn: Person 1" : "Lượt Người 1 · Chọn bí mật")
+                        : (en ? "Turn: Person 2" : "Lượt Người 2 · Chọn bí mật")}
+                    </span>
+                  )}
                 </div>
 
                 <h3 className="text-[24px] sm:text-[30px] leading-[1.24] font-bold tracking-[-0.025em] max-w-[680px]">
@@ -453,11 +489,15 @@ export function CuriosityVault({
                       <div className="bar-fill" style={{ width: `${samePct}%` }} />
                     </div>
 
-                    {lockedLevel3 ? (
+                    {lockedLevel3 ? (() => {
+                      const rawCut = Math.min(76, Math.floor(decodeText.length * 0.48));
+                      const spaceIdx = decodeText.lastIndexOf(" ", rawCut);
+                      const cut = spaceIdx > 20 ? spaceIdx : rawCut;
+                      return (
                       <div className="grid gap-3">
                         <p className="text-[14.5px] leading-relaxed">
-                          <span>{decodeText.slice(0, Math.min(72, Math.floor(decodeText.length * 0.45)))}</span>
-                          <span className="frost-word">{decodeText.slice(Math.min(72, Math.floor(decodeText.length * 0.45)))}</span>
+                          <span>{decodeText.slice(0, cut)}</span>
+                          <span className="frost-word">{decodeText.slice(cut)}</span>
                         </p>
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                           <span className="text-xs text-[var(--i-label2)] flex items-center gap-1.5 [&_svg]:size-3.5">
@@ -474,7 +514,8 @@ export function CuriosityVault({
                           </GlassButton>
                         </div>
                       </div>
-                    ) : (
+                      );
+                    })() : (
                       <p className="text-[14.5px] leading-relaxed">{decodeText}</p>
                     )}
                   </div>
@@ -498,7 +539,11 @@ export function CuriosityVault({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <GlassButton size="sm" onClick={() => toggleSaveCard(curCard.id)}>
+                  <GlassButton
+                    size="sm"
+                    aria-label={isSaved ? (en ? "Saved" : "Đã lưu") : (en ? "Save Card" : "Lưu thẻ")}
+                    onClick={() => toggleSaveCard(curCard.id)}
+                  >
                     {isSaved ? <CheckIcon /> : null}
                     <span>{isSaved ? (en ? "Saved" : "Đã lưu") : (en ? "Save Card" : "Lưu thẻ")}</span>
                   </GlassButton>
@@ -654,7 +699,7 @@ export function CuriosityVault({
                       </span>
                     </div>
                     <div className="bar-bg">
-                      <div className="bar-fill" style={{ width: `${tr.tot > 0 ? Math.max(10, tr.val) : 8}%` }} />
+                      <div className="bar-fill" style={{ width: `${tr.tot > 0 ? tr.val : 0}%` }} />
                     </div>
                   </div>
                 ))}
