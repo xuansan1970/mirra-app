@@ -600,6 +600,30 @@ textarea.input{height:auto;min-height:84px;padding:12px 14px;resize:vertical;lin
 .p-opt{background:var(--i-surface2);border:1.5px solid transparent;border-radius:18px;padding:14px;text-align:left;display:grid;gap:4px;cursor:pointer;transition:border-color 160ms ease}
 .p-opt[aria-checked="true"]{border-color:var(--accent);background:color-mix(in srgb, var(--accent) 8%, var(--i-card))}
 
+/* TELEMETRY & 7-DAY PLAYBOOK (V5 INTELLIGENCE) */
+.telemetry-strip{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px 18px;border-radius:16px;background:var(--i-surface2);border:1px solid var(--i-sep);
+  font-size:12.5px;color:var(--i-label2);
+}
+.playbook-day{
+  width:100%;display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:16px;
+  background:var(--i-surface2);border:1px solid var(--i-sep);cursor:pointer;
+  transition:border-color 160ms ease, background 160ms ease;
+}
+.playbook-day:hover{border-color:color-mix(in srgb, var(--accent) 45%, transparent)}
+.playbook-day.done{
+  background:color-mix(in srgb, var(--i-green) 7%, var(--i-card));
+  border-color:color-mix(in srgb, var(--i-green) 36%, transparent);
+}
+.playbook-check{
+  width:20px;height:20px;border-radius:6px;flex:none;margin-top:1px;
+  border:1.5px solid var(--i-sep);background:var(--i-card);
+  display:grid;place-items:center;color:#FFFFFF;
+}
+.playbook-check svg{width:13px;height:13px}
+.playbook-check.on{background:var(--i-green);border-color:var(--i-green)}
+
 /* FLOATING MOBILE DOCK */
 .mobile-dock{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:45;max-width:calc(100vw - 24px)}
 
@@ -623,8 +647,8 @@ textarea.input{height:auto;min-height:84px;padding:12px 14px;resize:vertical;lin
   .desktop-tabs{display:none !important}
   .mobile-dock{display:flex}
   .studio-header-inner{padding:12px 16px}
-  .studio-main{padding:8px 16px 116px;gap:20px}
-  .hero-canvas{border-radius:28px;padding:24px 20px 20px}
+  .studio-main{padding:8px 16px 128px;gap:20px}
+  .hero-canvas{border-radius:28px;padding:24px 18px 24px;margin-bottom:8px}
   .hero-display{font-size:30px;line-height:1.15}
   .hero-lead{font-size:15px}
   .aurora-watermark{font-size:140px;right:-10px}

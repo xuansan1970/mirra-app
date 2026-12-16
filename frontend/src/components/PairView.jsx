@@ -18,6 +18,8 @@ import {
   GlassSlideToConfirm
 } from "./GlassPrimitives";
 import { MatchSyncRing } from "./Visuals";
+import { GlassTabs } from "@/components/liquid-glass";
+import { buildLensBondAnalysis } from "../lib/intelligence";
 
 import { fmtUsd, fmtVnd } from "./PaywallSheet";
 
@@ -43,6 +45,7 @@ export function PairView({
   const [joinCode, setJoinCode] = useState(initialCode || "");
   const [guestName, setGuestName] = useState("");
   const [samplePersona, setSamplePersona] = useState("resonator");
+  const [bondLens, setBondLens] = useState("love");
   const [matchResult, setMatchResult] = useState(null);
   const [activePairCode, setActivePairCode] = useState(initialCode || "");
   const [busy, setBusy] = useState(false);
@@ -337,6 +340,17 @@ export function PairView({
               <span className="dot" />
               {en ? `Match Report · ${activePairCode}` : `Kết quả Hợp Đôi · ${activePairCode}`}
             </span>
+            <GlassTabs
+              aria-label="Relationship bond lens"
+              size="sm"
+              value={bondLens}
+              onValueChange={setBondLens}
+              options={[
+                { value: "love", label: en ? "Love" : "Tình yêu" },
+                { value: "cofounder", label: en ? "Co-Founder" : "Cộng sự" },
+                { value: "friend", label: en ? "Friend" : "Bạn thân" }
+              ]}
+            />
             <GlassButton
               size="sm"
               icon={<DownloadIcon />}
@@ -350,23 +364,60 @@ export function PairView({
             </GlassButton>
           </div>
 
-          <div className="lg-stage-well">
-            <div className="hero-split">
-              <div className="stack-sm">
-                <span className="badge badge-blue">
-                  <span className="dot" />
-                  {matchResult.dynamic_label || (en ? "Compatibility Index" : "Độ đồng bộ")}
-                </span>
-                <h2 className="t-h1">
-                  {matchResult.host_name} × {matchResult.guest_name}
-                </h2>
-                <p className="t-body">{matchResult.strength}</p>
-              </div>
-              <div className="row-center">
-                <MatchSyncRing score={matchScoreNum} />
-              </div>
-            </div>
-          </div>
+          {(() => {
+            const bond = buildLensBondAnalysis(matchResult, bondLens, lang);
+            return (
+              <>
+                <div className="lg-stage-well">
+                  <div className="hero-split">
+                    <div className="stack-sm">
+                      <span className="badge badge-blue">
+                        <span className="dot" />
+                        {matchResult.dynamic_label || (en ? "Compatibility Index" : "Độ đồng bộ")}
+                      </span>
+                      <h2 className="t-h1">
+                        {matchResult.host_name} × {matchResult.guest_name}
+                      </h2>
+                      <p className="t-body">{matchResult.strength}</p>
+                    </div>
+                    <div className="row-center">
+                      <MatchSyncRing score={bond.lensScore || matchScoreNum} />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3-Axis Lens Bond Breakdown (The Pattern Bonds) */}
+                <div className="grid gap-3 md:grid-cols-3">
+                  {bond.axes.map((ax, i) => (
+                    <div key={i} className="plain-sub">
+                      <span className="t-xs">{ax.label}</span>
+                      <strong className="num text-[24px] font-bold">{ax.val}%</strong>
+                      <div className="bar-bg">
+                        <div className={`bar-fill ${ax.cls}`} style={{ width: `${ax.val}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Paired-Style Tonight Conversation Spark */}
+                <div className="card-accent">
+                  <div className="row-between">
+                    <span className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[#0088FF]">
+                      {en ? "PAIRED CONVERSATION SPARK" : "CÂU HỎI PHÁ BĂNG 2 NGƯỜI"}
+                    </span>
+                    <GlassButton
+                      size="sm"
+                      icon={copiedKey === "spark" ? <CheckIcon /> : <CopyIcon />}
+                      onClick={() => copyWithFeedback(bond.sparkQuestion, "spark")}
+                    >
+                      {copiedKey === "spark" ? t.copied : t.copyShort}
+                    </GlassButton>
+                  </div>
+                  <p className="serif-em text-[18px] leading-snug !text-[var(--i-label)]">{bond.sparkQuestion}</p>
+                </div>
+              </>
+            );
+          })()}
 
           {(matchResult.dimensions || []).length > 0 && (
             <div className="bento-4">
@@ -395,15 +446,28 @@ export function PairView({
 
           <div className="cliffhanger">{matchResult.conflict_teaser}</div>
 
-          {matchResult.deep_unlocked && matchResult.conflict_deep ? (
-            <div className="card-success">
-              <span className="badge badge-green">
-                <span className="dot" />
-                {en ? "Hidden Conflict Radar · Unlocked" : "Điểm dễ va chạm nhất · Đã mở khoá"}
-              </span>
-              <p className="t-body-strong">{matchResult.conflict_deep}</p>
-            </div>
-          ) : (
+          {matchResult.deep_unlocked && matchResult.conflict_deep ? (() => {
+            const bond = buildLensBondAnalysis(matchResult, bondLens, lang);
+            return (
+              <div className="card-success stack-sm">
+                <span className="badge badge-green">
+                  <span className="dot" />
+                  {en ? "Hidden Conflict Radar · Unlocked" : "Điểm dễ va chạm nhất · Đã mở khoá"}
+                </span>
+                <p className="t-body-strong">{matchResult.conflict_deep}</p>
+                <div className="grid gap-3 md:grid-cols-2 pt-1">
+                  <div className="card-elevated">
+                    <span className="t-label">{en ? "What one says" : "Ý thật khi nói ra"}</span>
+                    <p className="t-sm ink-strong">{bond.translation.hostThinks}</p>
+                  </div>
+                  <div className="card-elevated">
+                    <span className="t-label">{en ? "What the other hears" : "Điều bên kia nghe thành"}</span>
+                    <p className="t-sm ink-strong">{bond.translation.guestHears}</p>
+                  </div>
+                </div>
+              </div>
+            );
+          })() : (
             <div className="blur-gate">
               <div className="row-between">
                 <strong className="t-h3">

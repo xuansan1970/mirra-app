@@ -1,5 +1,6 @@
-// MIRRA v3.0 Dual-Mode Edge Engine
+// MIRRA v5.0 Dual-Mode Edge Engine
 // 1:1 feature parity with FastAPI backend when served on static CDN (GitHub Pages / offline PWA)
+import { buildSmartCoachAnswer } from "./intelligence";
 
 const STORE_KEY = "mirra_edge_state_v3";
 
@@ -766,22 +767,8 @@ export const edgeApi = {
     if (!hasMain && rec.custom_qa.length >= 1) {
       return { status: 402, data: { error: "coach_quota_exceeded" } };
     }
-    const en = lang === "en";
-    const ql = String(question || "").toLowerCase();
-    const isLove = ["yêu", "tình", "người yêu", "vợ", "chồng", "hẹn hò", "crush", "love", "partner", "date", "relationship"].some((k) => ql.includes(k));
-    const isWork = ["việc", "sếp", "công", "nghề", "tiền", "lương", "kinh doanh", "startup", "work", "career", "money", "boss", "job"].some((k) => ql.includes(k));
-    const answer = isLove
-      ? (en
-          ? `For relationships, your ${rec.result.title} pattern (${rec.result.hero_num}) clicks fastest when expectations are named early. Action: state whether you want listening or solutions in the first 30 seconds.`
-          : `Trong tình cảm, nhóm ${rec.result.title} (${rec.result.hero_num}) tránh hiểu lầm nhanh nhất khi nói thẳng kỳ vọng. Gợi ý ngay: mở đầu câu chuyện khó bằng câu 'Mình cần bàn cách gỡ hay chỉ cần nghe nhau trước?'.`)
-      : isWork
-      ? (en
-          ? `At work, your ${rec.result.title} edge shines when boundaries and 1 weekly metric are explicit. Action: ship a 48-hour small test instead of polishing privately.`
-          : `Trong công việc, lợi thế ${rec.result.title} (${rec.result.hero_num}) bứt nhanh nhất khi chốt rõ 1 đầu ra đo được trước khi họp và chạy thử bản nhỏ trong 48 giờ.`)
-      : (en
-          ? `Based on your ${rec.result.title} profile (${rec.result.hero_num}), focus on one explicit boundary this week and test one concrete small shift before over-analyzing.`
-          : `Dựa trên hồ sơ ${rec.result.title} (${rec.result.hero_num}), điểm gỡ nhanh nhất trong tuần này là nói rõ 1 ranh giới cụ thể từ sớm và thử nghiệm một bước nhỏ trong 48 giờ thay vì giữ trong đầu.`);
-    rec.custom_qa.push({ q: question.trim(), a: answer, source: "mirra_edge_coach", created_at: nowVn() });
+    const answer = buildSmartCoachAnswer(rec.app_key, rec.result, question, st.assessments, lang);
+    rec.custom_qa.push({ q: question.trim(), a: answer, source: "mirra_v5_coach", created_at: nowVn() });
     saveState(st);
     return { status: 200, data: { custom_qa: rec.custom_qa, assessment: decorate(st.user, rec) } };
   },

@@ -39,6 +39,15 @@ import { runThemeSweep } from "./components/GlassPrimitives";
 import { BellCurveChart, MindAgeBars, QuadrantChart } from "./components/Visuals";
 import { FirstGlanceHUD, ScanCeremony } from "./components/KineticArtwork";
 import { AmbientAurora } from "./components/LiquidBackdrop";
+import {
+  analyzeQuizBehavior,
+  build7DayPlaybook,
+  buildAdaptiveProbe,
+  buildDynamicSealedPreviews,
+  buildFirstGlanceSmartFixes,
+  loadPlaybookChecks,
+  togglePlaybookDay
+} from "./lib/intelligence";
 
 const SynthesisView = lazy(() => import("./components/SynthesisView").then((m) => ({ default: m.SynthesisView })));
 const PairView = lazy(() => import("./components/PairView").then((m) => ({ default: m.PairView })));
@@ -312,6 +321,8 @@ export default function App() {
   const fileInputRef = useRef(null);
 
   const [assessment, setAssessment] = useState(null);
+  const [quizBehavior, setQuizBehavior] = useState(null);
+  const [playbookChecks, setPlaybookChecks] = useState({});
   const [stressed, setStressed] = useState(false);
   const [selectedGenius, setSelectedGenius] = useState("");
   const [copiedId, setCopiedId] = useState("");
@@ -489,6 +500,7 @@ export default function App() {
       const { user: freshUser, assessment: asm, synthesis: freshSyn } = resp.data;
       setUser(freshUser);
       setAssessment(asm);
+      setPlaybookChecks(loadPlaybookChecks(asm.id));
       setNoteInput(asm.note || "");
       setCoachInput("");
       setHistory((prev) => [asm, ...prev.filter((x) => x.id !== asm.id)]);
@@ -561,6 +573,7 @@ export default function App() {
         setDraft(saved);
       } else {
         const avgMs = Math.round(nextTimings.reduce((a, b) => a + b, 0) / nextTimings.length);
+        setQuizBehavior(analyzeQuizBehavior(activeApp, nextAnswers, nextTimings, lang));
         submitAssessment({
           app_key: activeApp,
           lang,
@@ -583,7 +596,9 @@ export default function App() {
       }
       const idx = ["1", "2", "3", "4"].indexOf(e.key);
       if (idx >= 0) {
-        const opt = APPS[activeApp][lang].qs[qIdx]?.opts[idx];
+        const qs = APPS[activeApp][lang].qs;
+        const curQ = qIdx === qs.length - 1 ? (buildAdaptiveProbe(activeApp, answers, lang) || qs[qIdx]) : qs[qIdx];
+        const opt = curQ?.opts[idx];
         if (opt) handlePickOption(opt, idx);
       }
     };
@@ -710,6 +725,8 @@ export default function App() {
   function openSavedAssessment(asm) {
     setActiveApp(asm.app_key);
     setAssessment(asm);
+    setQuizBehavior(null);
+    setPlaybookChecks(loadPlaybookChecks(asm.id));
     setNoteInput(asm.note || "");
     setCoachInput("");
     setStressed(false);
@@ -900,9 +917,20 @@ export default function App() {
 
                 {/* Top quiet whisper */}
                 <div className="relative z-10 flex items-center justify-between gap-4">
-                  <span className="font-mono-num text-xs font-medium tracking-wider uppercase text-[var(--i-label2)]">
-                    {heroInfo.code} / 04 · {appDef.name}
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono-num text-xs font-medium tracking-wider uppercase text-[var(--i-label2)]">
+                      {heroInfo.code} / 04 · {appDef.name}
+                    </span>
+                    {(synthesis?.completed_count || 0) > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setTab("dna")}
+                        className="font-mono-num text-[11px] font-semibold text-[#0088FF] hover:underline"
+                      >
+                        DNA {synthesis.completed_count}/4 →
+                      </button>
+                    )}
+                  </div>
                   <span className="text-xs font-medium text-[var(--i-label2)]">
                     {isPro
                       ? (en ? "MIRRA Pro Active" : "MIRRA Pro · Không giới hạn")
@@ -971,6 +999,7 @@ export default function App() {
                   <div className="exp-selector" role="tablist" aria-label="Choose experience">
                     {APP_ORDER.map((key) => {
                       const h = HERO_SHOWCASE[key];
+                      const doneApp = history.some((x) => x.app_key === key);
                       return (
                         <button
                           key={key}
@@ -982,6 +1011,7 @@ export default function App() {
                         >
                           <span className="exp-chip-num">{h.code}</span>
                           <span>{APPS[key].name}</span>
+                          {doneApp && <span className="size-1.5 rounded-full bg-[#34C759]" aria-label="Completed" />}
                         </button>
                       );
                     })}
@@ -1171,26 +1201,45 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="zen-q-wrap" key={`q-${activeApp}-${qIdx}`}>
-                    <h2 className="zen-q-title">{appCopy.qs[qIdx].q}</h2>
-                    <div className="grid gap-3">
-                      {appCopy.qs[qIdx].opts.map((opt, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          className={`zen-opt ${pickedOptIdx === idx ? "picked" : ""}`}
-                          role="radio"
-                          aria-checked={pickedOptIdx === idx}
-                          onClick={() => handlePickOption(opt, idx)}
-                        >
-                          <div className="flex items-center gap-3.5">
-                            <span className="zen-key">{idx + 1}</span>
-                            <span>{opt.t}</span>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  {(() => {
+                    const isLastStep = qIdx === appCopy.qs.length - 1;
+                    const adaptiveQ = isLastStep ? buildAdaptiveProbe(activeApp, answers, lang) : null;
+                    const curQ = adaptiveQ || appCopy.qs[qIdx];
+                    const liveTelemetry = answers.length >= 2 ? analyzeQuizBehavior(activeApp, answers, timingsRef.current, lang) : null;
+                    return (
+                      <div className="zen-q-wrap" key={`q-${activeApp}-${qIdx}`}>
+                        {adaptiveQ?.adaptiveTag && (
+                          <span className="badge badge-blue">
+                            <span className="dot" />
+                            {adaptiveQ.adaptiveTag}
+                          </span>
+                        )}
+                        <h2 className="zen-q-title">{curQ.q}</h2>
+                        <div className="grid gap-3">
+                          {curQ.opts.map((opt, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              className={`zen-opt ${pickedOptIdx === idx ? "picked" : ""}`}
+                              role="radio"
+                              aria-checked={pickedOptIdx === idx}
+                              onClick={() => handlePickOption(opt, idx)}
+                            >
+                              <div className="flex items-center gap-3.5">
+                                <span className="zen-key">{idx + 1}</span>
+                                <span>{opt.t}</span>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                        {liveTelemetry && (
+                          <p className="font-mono-num text-[12px] text-[var(--i-label2)]">
+                            {liveTelemetry.peerNote}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   <div className="flex items-center justify-between gap-3 pt-2 text-xs text-[var(--i-label2)]">
                     <div>
@@ -1462,7 +1511,7 @@ export default function App() {
                     </GlassCard>
                   </section>
 
-                  {/* ACT 2: QUIET METRIC STRIP */}
+                  {/* ACT 2: QUIET METRIC STRIP + BEHAVIORAL TELEMETRY */}
                   <div className={`metric-strip tone-${appDef.tone || "cobalt"} ${(assessment.result.bento || []).length > 4 ? "metric-strip-6" : ""}`}>
                     {(assessment.result.bento || []).map((b, i) => (
                       <div key={i} className="grid gap-1.5">
@@ -1474,6 +1523,22 @@ export default function App() {
                       </div>
                     ))}
                   </div>
+
+                  {quizBehavior && (
+                    <div className="telemetry-strip">
+                      <span>
+                        {en ? "Consistency" : "Độ nhất quán"}: <strong className="num text-[var(--i-label)]">{quizBehavior.consistency}%</strong>
+                      </span>
+                      <span>
+                        {en ? "Reflex" : "Phản xạ"}: <strong className="num text-[var(--i-label)]">{quizBehavior.sec}s</strong> ({en ? `faster than ${quizBehavior.fasterPct}%` : `nhanh hơn ${quizBehavior.fasterPct}%`})
+                      </span>
+                      {quizBehavior.dominantSignal && (
+                        <span>
+                          {en ? "Pattern" : "Tín hiệu"}: <strong className="text-[#0088FF]">{quizBehavior.dominantSignal}</strong>
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   {/* ACT 3: LUXURY SEALED ENVELOPE (CLEAN, QUIET, HIGH-CONVERSION) */}
                   {assessment.result.main_unlocked && assessment.result.deep_text ? (
@@ -1513,6 +1578,28 @@ export default function App() {
                       {assessment.app_key === "mindmirror" && (
                         <BellCurveChart score={assessment.result.metrics?.score || 84} label={`Top ${Math.max(2, 100 - (assessment.result.metrics?.score || 84))}%`} lang={lang} />
                       )}
+                      {assessment.app_key === "firstglance" && (() => {
+                        const fixes = buildFirstGlanceSmartFixes(assessment.result.metrics || {}, lang);
+                        return (
+                          <div className="grid gap-2.5 pt-2">
+                            <span className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[#0088FF]">
+                              {en ? "RANKED OPTICAL GLOW-UP FIXES" : "3 CHỈNH SỬA QUANG HỌC ƯU TIÊN CAO NHẤT"}
+                            </span>
+                            <div className="grid gap-2.5 md:grid-cols-3">
+                              {fixes.map((fx) => (
+                                <div key={fx.key} className="plain-sub">
+                                  <div className="flex items-center justify-between text-xs">
+                                    <strong className="text-[var(--i-label)]">{fx.metricName}</strong>
+                                    <span className="font-mono-num font-bold text-[#34C759]">{fx.lift}</span>
+                                  </div>
+                                  <p className="text-xs leading-relaxed text-[var(--i-label2)]">{fx.fix}</p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })()}
+
                       {assessment.app_key === "mindage" && (
                         <MindAgeBars
                           bio={assessment.result.metrics?.bio || realAge}
@@ -1522,12 +1609,70 @@ export default function App() {
                           lang={lang}
                         />
                       )}
+
+                      {/* INTERACTIVE 7-DAY PERSONALIZED RESET PLAYBOOK (LIVEN HABIT ENGINE) */}
+                      {(() => {
+                        const days = build7DayPlaybook(assessment, lang);
+                        const doneCount = days.filter((d) => playbookChecks[d.day]).length;
+                        return (
+                          <div className="grid gap-3 pt-3 border-t border-[var(--i-sep)] no-print">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="grid gap-0.5">
+                                <span className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[#0088FF]">
+                                  {en ? "YOUR 7-DAY RESET PLAYBOOK" : "LỘ TRÌNH THỰC HÀNH 7 NGÀY CÁ NHÂN HÓA"}
+                                </span>
+                                <strong className="text-base">
+                                  {en ? "2 minutes a day to lock in your shift" : "2 phút mỗi ngày để khóa vững thói quen mới"}
+                                </strong>
+                              </div>
+                              <span className="badge badge-green num">
+                                {doneCount}/7 {en ? "days" : "ngày"}
+                              </span>
+                            </div>
+                            <div className="bar-bg">
+                              <div className="bar-fill green" style={{ width: `${Math.round((doneCount / 7) * 100)}%` }} />
+                            </div>
+                            <div className="grid gap-2">
+                              {days.map((d) => {
+                                const checked = Boolean(playbookChecks[d.day]);
+                                return (
+                                  <button
+                                    key={d.day}
+                                    type="button"
+                                    className={`playbook-day ${checked ? "done" : ""}`}
+                                    aria-pressed={checked}
+                                    onClick={() => {
+                                      const next = togglePlaybookDay(assessment.id, d.day);
+                                      setPlaybookChecks({ ...next });
+                                      if (next[d.day]) {
+                                        toast.success(en ? `Day ${d.day} completed!` : `Đã xong Ngày ${d.day}!`);
+                                      }
+                                    }}
+                                  >
+                                    <span className={`playbook-check ${checked ? "on" : ""}`}>
+                                      {checked && <CheckIcon />}
+                                    </span>
+                                    <div className="grid gap-0.5 text-left">
+                                      <span className="text-xs font-bold">
+                                        {en ? `Day ${d.day}` : `Ngày ${d.day}`} · {d.title}
+                                      </span>
+                                      <span className="text-xs text-[var(--i-label2)] leading-relaxed">{d.task}</span>
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </section>
                   ) : (
                     <section className="sealed-envelope">
                       <div className="grid gap-2">
                         <span className="font-mono-num text-xs font-semibold uppercase tracking-wider text-[#0088FF]">
-                          {en ? "THE HIDDEN HALF · LOCKED" : "50% BẢN CHẤT ẨN · ĐANG NIÊM PHONG"}
+                          {en
+                            ? `PERSONALIZED FOR ${String(assessment.result.title || "").toUpperCase()} (${assessment.result.hero_num})`
+                            : `NIÊM PHONG RIÊNG CHO ${String(assessment.result.title || "").toUpperCase()} (${assessment.result.hero_num})`}
                         </span>
                         <p className="serif-em text-[22px] leading-snug !text-[var(--i-label)]">
                           “{assessment.result.cliffhanger}”
@@ -1535,7 +1680,7 @@ export default function App() {
                       </div>
 
                       <div className="sealed-lines">
-                        {getSealedPreviews(assessment.app_key, lang).map((item, idx) => (
+                        {buildDynamicSealedPreviews(assessment, quizBehavior, lang).map((item, idx) => (
                           <div key={idx} className="sealed-item">
                             <span className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--i-label2)]">
                               {item.tag}
@@ -1703,6 +1848,7 @@ export default function App() {
               <SynthesisView
                 lang={lang}
                 dark={dark}
+                history={history}
                 synthesis={synthesis}
                 daily={daily}
                 onDailyUpdated={setDaily}

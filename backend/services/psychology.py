@@ -974,8 +974,31 @@ def answer_custom_question_fallback(
     m = result.get("metrics", {})
     title = result.get("title", "MIRRA")
 
-    is_love = any(k in q_low for k in ["yêu", "tình", "người yêu", "vợ", "chồng", "hẹn hò", "crush", "love", "partner", "date", "relationship"])
-    is_work = any(k in q_low for k in ["việc", "sếp", "công", "nghề", "tiền", "lương", "kinh doanh", "startup", "work", "career", "money", "boss", "job"])
+    is_love = any(k in q_low for k in ["yêu", "tình", "người yêu", "vợ", "chồng", "hẹn hò", "crush", "hút", "love", "partner", "date", "relationship", "attract"])
+    is_money = any(k in q_low for k in ["tiền", "tài chính", "đầu tư", "lương", "chi tiêu", "giàu", "doanh thu", "money", "finance", "invest", "salary", "spend"])
+    is_conflict = any(k in q_low for k in ["cãi", "mâu thuẫn", "giận", "hiểu lầm", "im lặng", "xung đột", "fight", "argue", "conflict", "silent", "boundary"])
+    is_stress = any(k in q_low for k in ["mệt", "áp lực", "stress", "burnout", "cạn pin", "lo âu", "overthink", "tired", "anxious", "pressure", "drain"])
+    is_work = any(k in q_low for k in ["việc", "sếp", "công", "nghề", "kinh doanh", "startup", "cộng sự", "work", "career", "boss", "job", "founder"])
+
+    if is_conflict:
+        return (
+            f"[{title}] Under conflict, your nervous system shifts into protective speed — cutting off too sharply or retreating into silence. Script to use next time: 'I care about resolving this cleanly; give me 15 minutes to reset so I don't react defensively.'"
+            if en
+            else f"[{title}] Khi xảy ra va chạm, phản xạ tự vệ dễ đẩy bạn sang cực đoan: hoặc chốt cắt quá gắt, hoặc im lặng rút lui. Câu mẫu dùng ngay lần tới: 'Mình muốn giải quyết gọn chuyện này, cho mình đúng 15 phút hạ nhiệt để nói rõ mà không làm tổn thương nhau.'"
+        )
+    if is_stress:
+        return (
+            f"[{title}] Burnout trigger: you rarely exhaust from hard work — you drain from carrying unspoken expectations nobody formally assigned you. Tonight: write down the 3 open loops in your head, pick 1 for tomorrow morning, and explicitly defer the other 2."
+            if en
+            else f"[{title}] Gốc gây cạn pin: bạn ít khi mệt vì làm nhiều — bạn mệt vì ôm những kỳ vọng mập mờ không rõ ranh giới. Tối nay viết ra giấy đúng 3 việc đang xoay trong đầu, chọn 1 việc xử lý đầu sáng mai và gạt dứt khoát 2 việc kia sang tuần."
+        )
+    if is_money and app_key != "firstglance":
+        fin_age = int(m.get("fin_age", 28))
+        return (
+            f"[{title}] Money pattern (Financial Age {fin_age}): your blindspot is emotional timing — rewarding yourself impulsively after draining weeks or holding cash too defensively. Rule: enforce a 24-hour cooling pause on any unplanned purchase."
+            if en
+            else f"[{title}] Điểm mù tiền bạc (Tuổi tài chính {fin_age}): rủi ro nằm ở nhịp cảm xúc — lúc mệt dễ mua thưởng bốc đồng hoặc giữ quá chặt bỏ lỡ cơ hội tốt. Luật khóa: đợi đủ 24 giờ cho mọi khoản chi ngoài kế hoạch."
+        )
 
     if app_key == "polarity":
         mp = int(m.get("mp", 60))
