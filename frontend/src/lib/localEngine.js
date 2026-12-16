@@ -334,6 +334,8 @@ function computeProfile(appKey, payload, lang = "vi") {
     deep_title: en ? "Your Repeating Blindspot" : "50% còn lại: Điểm mù lặp đi lặp lại",
     deep_text: topSt === "anxious"
       ? (en ? "Ambiguous silence triggers urgency, pushing you into rushed compromises or comfort spending." : "Sự im lặng mập mờ kích hoạt cảm giác vội vàng — dễ làm bạn nhượng bộ sớm hoặc chi tiền giải toả cảm xúc.")
+      : topSt === "secure"
+      ? (en ? "Your steadiness makes people rely on you early, quietly pulling you into carrying unspoken emotional weight for others." : "Sự điềm tĩnh khiến người khác sớm dựa vào bạn, dễ vô tình kéo bạn vào vai gánh hộ kỳ vọng cảm xúc cho những người chưa vững bằng.")
       : (en ? "Carrying everything solo protects pride short term, yet creates distance and skips collaboration leverage." : "Tự gánh mọi thứ một mình giúp bạn thấy an toàn trước mắt nhưng vô tình tạo khoảng cách và bỏ lỡ đòn bẩy hợp tác."),
     do_list: en ? ["Pause 20 minutes before answering ambiguous messages.", "State 1 clear standard early in love and work."] : ["Dừng 20 phút trước khi phản hồi tin nhắn mập mờ.", "Nói rõ 1 tiêu chuẩn ngay từ đầu trong cả tình cảm lẫn hợp tác."],
     dont_list: en ? ["Do not make unplanned purchases within 24h of stress.", "Do not expect others to read your maturity unspoken."] : ["Đừng chốt chi tiền lớn trong 24 giờ khi đang mệt cảm xúc.", "Đừng mặc định người khác tự hiểu kỳ vọng của mình."],
@@ -395,17 +397,39 @@ function computeSynthesis(assessments, lang = "vi") {
     };
   }
 
-  const arch = (latest.polarity && (polM.mp || 0) >= 62) || ["einstein", "tesla"].includes(mmM.top_genius)
+  const topG = mmM.top_genius || "";
+  const maStyle = maM.style || "";
+  const fgWarm = Number(fgM.warm || 0);
+  const fgAuth = Number(fgM.auth || 0);
+  const arch = (latest.polarity && (polM.fp || 0) >= 62 && !["einstein", "tesla"].includes(topG))
+    ? {
+        name: en ? "The Magnetic Empath" : "Người Dẫn Sóng Cảm Xúc",
+        sup: en ? "Your emotional accuracy and warmth open doors faster than credentials ever can." : "Độ nhạy cảm xúc và thần thái gần gũi giúp bạn mở khoá niềm tin nhanh hơn bất kỳ lý lịch nào.",
+        bs: en ? "Absorbing others' urgency as your own obligation." : "Dễ ôm nỗi lo của người xung quanh thành trách nhiệm của mình."
+      }
+    : (latest.polarity && (polM.mp || 0) >= 62) || ["einstein", "tesla"].includes(topG) || (latest.firstglance && count === 1 && fgAuth > fgWarm + 4)
     ? {
         name: en ? "The Precision Visionary" : "Kiến Trúc Sư Tầm Nhìn",
         sup: en ? "You see clean structure inside noise and naturally project quiet conviction." : "Bạn nhìn ra trật tự rõ ràng giữa mớ hỗn độn và tạo niềm tin bằng sự điềm tĩnh sắc bén.",
         bs: en ? "Over-engineering solo decisions before sharing unfinished thoughts with allies." : "Xu hướng tự hoàn thiện mọi thứ một mình quá lâu trước khi chia sẻ với đồng đội hoặc người thương."
       }
-    : (latest.polarity && (polM.fp || 0) >= 62)
+    : (latest.polarity && (polM.fp || 0) >= 62) || maStyle === "anxious" || (latest.firstglance && count === 1 && fgWarm >= fgAuth)
     ? {
         name: en ? "The Magnetic Empath" : "Người Dẫn Sóng Cảm Xúc",
         sup: en ? "Your emotional accuracy and warmth open doors faster than credentials ever can." : "Độ nhạy cảm xúc và thần thái gần gũi giúp bạn mở khoá niềm tin nhanh hơn bất kỳ lý lịch nào.",
         bs: en ? "Absorbing others' urgency as your own obligation." : "Dễ ôm nỗi lo của người xung quanh thành trách nhiệm của mình."
+      }
+    : topG === "davinci"
+    ? {
+        name: en ? "The Aesthetic Systems Maker" : "Kiến Trúc Sư Thẩm Mỹ",
+        sup: en ? "You fuse visual taste, human psychology, and structured engineering into memorable craft." : "Bạn ghép gu thẩm mỹ tinh tế với tâm lý người dùng và hệ thống mạch lạc tạo nên sản phẩm khác biệt.",
+        bs: en ? "Delaying the final 10% launch while chasing invisible polish details." : "Dễ chững lại ở 10% cuối cùng trước ngày ra mắt vì mải trau chuốt chi tiết nhỏ."
+      }
+    : topG === "edison"
+    ? {
+        name: en ? "The Relentless Builder" : "Người Kiến Tạo Thực Chiến",
+        sup: en ? "You turn raw ideas into tangible output fast — learning directly from real-world traction." : "Bạn biến ý tưởng thành sản phẩm chạy thật rất nhanh — học trực tiếp từ phản hồi thị trường.",
+        bs: en ? "Opening too many tracks at once before your #1 bet compounds." : "Mở nhiều mũi nhọn cùng lúc trước khi sản phẩm chủ lực kịp tích luỹ đủ đà tăng trưởng."
       }
     : {
         name: en ? "The Adaptive Catalyst" : "Chiến Lược Gia Chuyển Hoá",
@@ -480,7 +504,8 @@ function computeDiff(older, newer, lang = "vi") {
       ["score", en ? "Overall" : "Tổng điểm", om.score || 70, nm.score || 70, "pt"],
       ["trust", en ? "Trust" : "Tin cậy", om.trust || 70, nm.trust || 70, "pt"],
       ["auth", en ? "Authority" : "Quyền lực", om.auth || 70, nm.auth || 70, "pt"],
-      ["warm", en ? "Warmth" : "Thiện cảm", om.warm || 70, nm.warm || 70, "pt"]
+      ["warm", en ? "Warmth" : "Thiện cảm", om.warm || 70, nm.warm || 70, "pt"],
+      ["light", en ? "Lighting" : "Ánh sáng", om.light || 70, nm.light || 70, "%"]
     ];
   } else {
     specs = [
@@ -501,6 +526,118 @@ function computeDiff(older, newer, lang = "vi") {
     newer: { id: newer.id, created_at: newer.created_at, hero_num: newer.result.hero_num, title: newer.result.title },
     headline,
     deltas
+  };
+}
+
+function buildSampleGuest(appKey, persona = "resonator", lang = "vi") {
+  const en = lang === "en";
+  const p = ["architect", "resonator", "catalyst"].includes(persona) ? persona : "resonator";
+  const names = {
+    architect: en ? "The Sharp Strategist" : "Mẫu Chiến Lược Sắc Bén",
+    resonator: en ? "The Warm Intuitive" : "Mẫu Thấu Cảm Ấm Áp",
+    catalyst: en ? "The Bold Builder" : "Mẫu Thực Chiến Bứt Phá"
+  };
+  if (appKey === "polarity") {
+    const map = {
+      architect: Array(6).fill({ m: 21, f: 5, a: 20 }),
+      resonator: Array(6).fill({ m: 5, f: 21, a: 8 }),
+      catalyst: Array(6).fill({ m: 14, f: 14, a: 16 })
+    };
+    return [computeProfile("polarity", { answers: map[p] }, lang), names[p]];
+  }
+  if (appKey === "mindmirror") {
+    const map = {
+      architect: Array(6).fill({ s: { einstein: 26, edison: 10, davinci: 14, tesla: 22 } }),
+      resonator: Array(6).fill({ s: { einstein: 14, edison: 12, davinci: 28, tesla: 16 } }),
+      catalyst: Array(6).fill({ s: { einstein: 10, edison: 28, davinci: 12, tesla: 14 } })
+    };
+    return [computeProfile("mindmirror", { answers: map[p], avg_ms: 2100 }, lang), names[p]];
+  }
+  if (appKey === "firstglance") {
+    const pm = {
+      architect: { light: 78, contrast: 86, warmth: 44, symmetry: 88, sharpness: 86, source: "Executive Sample" },
+      resonator: { light: 84, contrast: 60, warmth: 86, symmetry: 82, sharpness: 80, source: "Warm Sample" },
+      catalyst: { light: 68, contrast: 82, warmth: 64, symmetry: 84, sharpness: 88, source: "Bold Sample" }
+    };
+    return [computeProfile("firstglance", { photo_metrics: pm[p] }, lang), names[p]];
+  }
+  const map = {
+    architect: Array(6).fill({ d: 7, f: 8, soc: 6, st: "avoidant" }),
+    resonator: Array(6).fill({ d: 8, f: 7, soc: 8, st: "secure" }),
+    catalyst: Array(6).fill({ d: -4, f: -2, soc: 2, st: "anxious" })
+  };
+  return [computeProfile("mindage", { answers: map[p], real_age: 26 }, lang), names[p]];
+}
+
+function computeEdgePairMatch(hostRes, guestRes, hostName, guestName, lang = "vi") {
+  const en = lang === "en";
+  const hm = hostRes?.metrics || {};
+  const gm = guestRes?.metrics || {};
+  const ak = hostRes?.app_key || "polarity";
+
+  let score = 84, comm = 84, stressSync = 80, dynamicLabel = "", strength = "", conflict = "", ritual = "";
+
+  if (ak === "polarity") {
+    const diff = Math.abs(Number(hm.mp ?? 60) - Number(gm.mp ?? 40));
+    score = Math.max(68, Math.min(97, 95 - Math.floor(Math.abs(diff - 30) / 2)));
+    comm = Math.max(66, Math.min(96, score - 2 + (diff >= 20 ? 4 : -3)));
+    stressSync = Math.max(60, Math.min(94, 88 - Math.floor(Math.abs(diff - 25) / 2)));
+    dynamicLabel = diff >= 22
+      ? (en ? "Magnetic Polarity Complement" : "Cặp Cực Bù Trừ Tự Nhiên")
+      : (en ? "Mirror-Pace Partners" : "Cặp Song Hành Cùng Tần Số");
+    strength = en ? `${hostName} and ${guestName} balance structure and intuition naturally — covering each other's blind angles.` : `${hostName} và ${guestName} bù trừ tự nhiên giữa quyết đoán và trực giác — nâng đỡ rất tốt khi có biến cố.`;
+    conflict = en ? "Under stress, one pushes for instant decisions while the other needs space. Agree on a 15-minute cooldown rule." : "Khi gặp áp lực tiền bạc hoặc việc gấp, một bên muốn chốt ngay còn bên kia cần lắng lại. Luật chung: dành 15 phút hạ nhiệt trước khi chốt.";
+    ritual = en ? "Weekly 10-minute Sunday check: 1 win, 1 friction, 1 clear ask." : "Check-in 10 phút tối Chủ nhật: 1 điều vui, 1 điểm cấn nhẹ, 1 mong muốn cụ thể.";
+  } else if (ak === "firstglance") {
+    const t1 = Number(hm.trust ?? 78), a1 = Number(hm.auth ?? 76), w1 = Number(hm.warm ?? 76);
+    const t2 = Number(gm.trust ?? 78), a2 = Number(gm.auth ?? 76), w2 = Number(gm.warm ?? 76);
+    const deltaSum = Math.abs(t1 - t2) + Math.abs(a1 - a2) + Math.abs(w1 - w2);
+    score = Math.max(72, Math.min(97, 94 - Math.floor(deltaSum / 5)));
+    comm = Math.max(70, Math.min(96, Math.round((w1 + w2) / 2)));
+    stressSync = Math.max(68, Math.min(95, Math.round((t1 + t2) / 2)));
+    dynamicLabel = en ? "Visual Aura Harmony" : "Tương Thích Khí Chất Khung Hình";
+    strength = en ? `${hostName} and ${guestName} project ${score}% complementary first-sight chemistry.` : `${hostName} và ${guestName} tạo tổng hoà ấn tượng đầu tiên đạt ${score}%.`;
+    conflict = en ? "Contrasting lighting makes one look sharper than the other. Match soft 45° daylight side by side." : "Chênh lệch độ tương phản làm một người trông sắc lạnh hơn người còn lại. Nên dùng cùng góc sáng tự nhiên 45°.";
+    ritual = en ? "Keep eye-line level and warm skin tone aligned in joint photos." : "Canh ngang tầm mắt và giữ tông ấm đồng nhất khi chụp ảnh đôi.";
+  } else if (ak === "mindage") {
+    const m1 = Number(hm.mental ?? 28), f1 = Number(hm.fin_age ?? 28), s1 = Number(hm.soc_age ?? 28);
+    const m2 = Number(gm.mental ?? 28), f2 = Number(gm.fin_age ?? 28), s2 = Number(gm.soc_age ?? 28);
+    const ageGap = Math.abs(m1 - m2) + Math.abs(f1 - f2);
+    score = Math.max(68, Math.min(97, 95 - Math.floor(ageGap / 2)));
+    comm = Math.max(66, Math.min(96, 94 - Math.abs(s1 - s2)));
+    stressSync = Math.max(64, Math.min(95, 92 - Math.abs(m1 - m2)));
+    dynamicLabel = ageGap <= 8 ? (en ? "Maturity Cadence Match" : "Đồng Điệu Độ Chín Tâm Hồn") : (en ? "Cross-Pace Growth Pair" : "Cặp Bù Nhịp Trưởng Thành");
+    strength = en ? `${hostName} (emotional age ${m1}) and ${guestName} (age ${m2}) align at ${score}% across life pacing.` : `${hostName} (tuổi cảm xúc ${m1}) và ${guestName} (tuổi ${m2}) đạt ${score}% độ khớp nhịp sống.`;
+    conflict = en ? "Unspoken spending vs. spontaneity habits surface when tired. Lock a 24h rule for unplanned spends." : "Khác biệt ngầm về thói quen chi tiêu dễ lộ rõ khi mệt mỏi. Chốt quy tắc đợi 24 giờ cho khoản chi lớn.";
+    ritual = en ? "Monthly 15-minute alignment on money comfort zone." : "Dành 15 phút mỗi đầu tháng rà lại mức chi tiêu thoải mái chung.";
+  } else {
+    const s1 = Number(hm.score ?? 78), s2 = Number(gm.score ?? 74);
+    const bonus = hm.top_genius && gm.top_genius && hm.top_genius !== gm.top_genius ? 4 : 0;
+    score = Math.max(70, Math.min(97, 92 - Math.floor(Math.abs(s1 - s2) / 2) + bonus));
+    comm = Math.max(68, Math.min(96, score + 1));
+    stressSync = Math.max(64, Math.min(94, score - 5));
+    dynamicLabel = bonus > 0 ? (en ? "Complementary Genius Pair" : "Cặp Thiên Tài Bù Trừ Mắt Xích") : (en ? "High-Velocity Cognitive Sync" : "Đồng Bộ Tư Duy Tốc Độ Cao");
+    strength = en ? `${hostName} & ${guestName} align at ${score}% cognitive cadence without lengthy debate.` : `${hostName} & ${guestName} có nhịp tư duy đồng bộ cao (${score}%) và chốt ưu tiên rất nhanh.`;
+    conflict = en ? "Name 1 clear rule on ownership and deadlines to avoid unspoken pacing friction." : "Thống nhất 1 nguyên tắc rõ về đầu việc và hạn chốt để tránh tranh cãi ngầm.";
+    ritual = en ? "Write shared decisions in 3 bullet lines." : "Ghi nhanh thoả thuận chung thành đúng 3 gạch đầu dòng.";
+  }
+  const longevity = Math.max(68, Math.min(96, Math.round((score + comm + stressSync) / 3)));
+  return {
+    score,
+    dynamic_label: dynamicLabel,
+    dimensions: [
+      { label: en ? "Communication" : "Nhịp giao tiếp", score: comm, tone: "" },
+      { label: en ? "Stress Sync" : "Bù trừ áp lực", score: stressSync, tone: "teal" },
+      { label: en ? "Long-Term Fit" : "Độ bền dài hạn", score: longevity, tone: "green" }
+    ],
+    host_name: hostName,
+    guest_name: guestName,
+    host_title: hostRes?.title || "MIRRA",
+    guest_title: guestRes?.title || "MIRRA",
+    strength,
+    conflict_teaser: en ? "1 hidden topic likely to spark recurring friction after 6 months..." : "Đúng 1 chủ đề ẩn dễ làm hai bạn cãi nhau lặp lại sau 6 tháng...",
+    conflict_deep: conflict,
+    ritual
   };
 }
 
@@ -540,7 +677,16 @@ export const edgeApi = {
   async restoreProfile(recoveryKey) {
     const st = loadState();
     if (recoveryKey.trim().toUpperCase() === st.user.recovery_key) {
-      return { restored: true, restored_count: 0, user: st.user, history: st.assessments.map((r) => decorate(st.user, r)) };
+      const lang = st.user.lang || "vi";
+      return {
+        restored: true,
+        restored_count: 0,
+        user: st.user,
+        history: st.assessments.map((r) => decorate(st.user, r)),
+        orders: st.orders,
+        synthesis: computeSynthesis(st.assessments, lang),
+        daily: computeDailyState(st.dailyCheckins)
+      };
     }
     throw new Error("Ở chế độ ngoại tuyến (Edge), mã khôi phục chỉ đối chiếu trên máy chủ chính.");
   },
@@ -621,9 +767,20 @@ export const edgeApi = {
       return { status: 402, data: { error: "coach_quota_exceeded" } };
     }
     const en = lang === "en";
-    const answer = en
-      ? `Based on your ${rec.result.title} profile (${rec.result.hero_num}), focus on one explicit boundary this week and test one concrete small shift before over-analyzing.`
-      : `Dựa trên hồ sơ ${rec.result.title} (${rec.result.hero_num}), điểm gỡ nhanh nhất trong tuần này là nói rõ 1 ranh giới cụ thể từ sớm và thử nghiệm một bước nhỏ trong 48 giờ thay vì giữ trong đầu.`;
+    const ql = String(question || "").toLowerCase();
+    const isLove = ["yêu", "tình", "người yêu", "vợ", "chồng", "hẹn hò", "crush", "love", "partner", "date", "relationship"].some((k) => ql.includes(k));
+    const isWork = ["việc", "sếp", "công", "nghề", "tiền", "lương", "kinh doanh", "startup", "work", "career", "money", "boss", "job"].some((k) => ql.includes(k));
+    const answer = isLove
+      ? (en
+          ? `For relationships, your ${rec.result.title} pattern (${rec.result.hero_num}) clicks fastest when expectations are named early. Action: state whether you want listening or solutions in the first 30 seconds.`
+          : `Trong tình cảm, nhóm ${rec.result.title} (${rec.result.hero_num}) tránh hiểu lầm nhanh nhất khi nói thẳng kỳ vọng. Gợi ý ngay: mở đầu câu chuyện khó bằng câu 'Mình cần bàn cách gỡ hay chỉ cần nghe nhau trước?'.`)
+      : isWork
+      ? (en
+          ? `At work, your ${rec.result.title} edge shines when boundaries and 1 weekly metric are explicit. Action: ship a 48-hour small test instead of polishing privately.`
+          : `Trong công việc, lợi thế ${rec.result.title} (${rec.result.hero_num}) bứt nhanh nhất khi chốt rõ 1 đầu ra đo được trước khi họp và chạy thử bản nhỏ trong 48 giờ.`)
+      : (en
+          ? `Based on your ${rec.result.title} profile (${rec.result.hero_num}), focus on one explicit boundary this week and test one concrete small shift before over-analyzing.`
+          : `Dựa trên hồ sơ ${rec.result.title} (${rec.result.hero_num}), điểm gỡ nhanh nhất trong tuần này là nói rõ 1 ranh giới cụ thể từ sớm và thử nghiệm một bước nhỏ trong 48 giờ thay vì giữ trong đầu.`);
     rec.custom_qa.push({ q: question.trim(), a: answer, source: "mirra_edge_coach", created_at: nowVn() });
     saveState(st);
     return { status: 200, data: { custom_qa: rec.custom_qa, assessment: decorate(st.user, rec) } };
@@ -730,27 +887,22 @@ export const edgeApi = {
     const inv = st.pairs[clean];
     if (!inv) throw new Error("Mã hợp đôi không tồn tại.");
     const hostAsm = st.assessments.find((x) => x.id === inv.host_assessment_id);
-    const guestAsm = body.use_sample ? null : st.assessments.find((x) => x.id === body.assessment_id);
-    const en = body.lang === "en";
-    const score = 86;
-    const match = {
-      score,
-      dynamic_label: en ? "Magnetic Polarity Complement" : "Cặp Cực Bù Trừ Tự Nhiên",
-      dimensions: [
-        { label: en ? "Communication" : "Nhịp giao tiếp", score: 88, tone: "" },
-        { label: en ? "Stress Sync" : "Bù trừ áp lực", score: 82, tone: "teal" },
-        { label: en ? "Long-Term Fit" : "Độ bền dài hạn", score: 87, tone: "green" }
-      ],
-      host_name: inv.host_name,
-      guest_name: body.guest_name || (en ? "Partner" : "Người ấy"),
-      host_title: hostAsm?.result?.title || "MIRRA",
-      guest_title: guestAsm?.result?.title || (en ? "Warm Intuitive" : "Mẫu Thấu Cảm Ấm Áp"),
-      strength: en ? `${inv.host_name} and ${body.guest_name || "Partner"} balance structure and intuition naturally.` : `${inv.host_name} và ${body.guest_name || "Người ấy"} bù trừ tự nhiên giữa quyết đoán và trực giác.`,
-      conflict_teaser: en ? "1 hidden topic likely to spark recurring friction after 6 months..." : "Đúng 1 chủ đề ẩn dễ làm hai bạn cãi nhau lặp lại sau 6 tháng...",
-      conflict_deep: en ? "Agree on a 15-minute cooldown rule before locking final calls under stress." : "Khi gặp áp lực tiền bạc hoặc việc gấp, hãy dành 15 phút hạ nhiệt trước khi chốt.",
-      ritual: en ? "Weekly 10-minute Sunday check: 1 win, 1 friction, 1 clear ask." : "Check-in 10 phút mỗi tối Chủ nhật: 1 điều vui, 1 điểm cấn nhẹ, 1 mong muốn cụ thể."
-    };
-    const saved = { id: "pm_" + randHex(6), invite_code: clean, host_name: inv.host_name, guest_name: match.guest_name, app_key: inv.app_key, is_sample: Boolean(body.use_sample), match, created_at: nowVn() };
+    if (!hostAsm) throw new Error("Hồ sơ chủ phòng không còn tồn tại.");
+    const effLang = body.lang === "en" ? "en" : "vi";
+    let guestRes, guestName;
+    if (body.use_sample || !body.assessment_id) {
+      const [sRes, sName] = buildSampleGuest(inv.app_key, body.sample_persona, effLang);
+      guestRes = sRes;
+      guestName = (body.guest_name || "").trim().slice(0, 28) || sName;
+    } else {
+      const guestAsm = st.assessments.find((x) => x.id === body.assessment_id);
+      if (!guestAsm) throw new Error("Hãy hoàn thành bài đo của bạn trước khi ghép mã.");
+      if (guestAsm.app_key !== inv.app_key) throw new Error("Hồ sơ ghép cần thuộc cùng ứng dụng với mã mời.");
+      guestRes = guestAsm.result;
+      guestName = (body.guest_name || "").trim().slice(0, 28) || (effLang === "en" ? "Partner" : "Người ấy");
+    }
+    const match = computeEdgePairMatch(hostAsm.result, guestRes, inv.host_name, guestName, effLang);
+    const saved = { id: "pm_" + randHex(6), invite_code: clean, host_name: inv.host_name, guest_name: match.guest_name, app_key: inv.app_key, is_sample: Boolean(body.use_sample || !body.assessment_id), match, created_at: nowVn() };
     st.pairMatches.unshift(saved);
     inv.match_count = (inv.match_count || 0) + 1;
     saveState(st);

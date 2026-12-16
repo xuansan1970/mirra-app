@@ -1,4 +1,4 @@
-const CACHE = "mirra-shell-v6";
+const CACHE = "mirra-shell-v7";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
@@ -29,6 +29,14 @@ self.addEventListener("fetch", (e) => {
         }
         return res;
       })
-      .catch(() => caches.match(e.request))
+      .catch(async () => {
+        const cached = await caches.match(e.request);
+        if (cached) return cached;
+        if (e.request.mode === "navigate") {
+          const shell = await caches.match("./");
+          if (shell) return shell;
+        }
+        return new Response("Offline", { status: 503, statusText: "Offline" });
+      })
   );
 });

@@ -1,6 +1,7 @@
 from __future__ import annotations
 import asyncio
 import json
+import logging
 import secrets
 import time
 from collections import defaultdict, deque
@@ -12,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .config import PRICING, ROOT_DIR, VALID_APPS, capabilities
+from .config import ALLOW_SANDBOX_CONFIRM, CORS_ORIGINS, PRICING, ROOT_DIR, VALID_APPS, capabilities
 from .database import (
     append_assessment_qa,
     delete_assessment,
@@ -50,6 +51,9 @@ from .services.psychology import (
 )
 
 
+logger = logging.getLogger("mirra.api")
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
@@ -59,10 +63,17 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="MIRRA API", version="3.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=CORS_ORIGINS,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-Device-Token", "stripe-signature"],
 )
+
+
+def _client_ip(request: Request) -> str:
+    xff = request.headers.get("x-forwarded-for", "").strip()
+    if xff:
+        return xff.split(",")[0].strip() or "unknown"
+    return request.client.host if request.client else "unknown"
 
 # Sliding-window rate limiter with bounded memory pruning
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
@@ -104,6 +115,8 @@ async def add_security_headers(request: Request, call_next):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if request.headers.get("x-forwarded-proto", "").lower() == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
 
 
@@ -136,8 +149,13 @@ def _decorate_assessment(user: dict[str, Any], rec: dict[str, Any]) -> dict[str,
     }
 
 
-def _decorate_pair_match(user: dict[str, Any], code: str, match_data: dict[str, Any]) -> dict[str, Any]:
-    unlocked = user_has_scope(user, f"pair:{code}") or user_has_scope(user, "pair_deep")
+def _decorate_pair_match(
+    user: dict[str, Any],
+    code: str,
+    match_data: dict[str, Any],
+    is_participant: bool = True,
+) -> dict[str, Any]:
+    unlocked = is_participant and (user_has_scope(user, f"pair:{code}") or user_has_scope(user, "pair_deep"))
     safe_match = dict(match_data)
     safe_match["deep_unlocked"] = unlocked
     if not unlocked:
@@ -160,8 +178,8 @@ class AssessRequest(BaseModel):
     app_key: str
     lang: str = "vi"
     answers: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
-    avg_ms: float | None = None
-    real_age: int | None = None
+    avg_ms: float | None = Field(default=None, ge=0, le=600_000)
+    real_age: int | None = Field(default=None, ge=10, le=100)
     photo_metrics: dict[str, Any] | None = None
     photo_base64: str | None = Field(default=None, max_length=1_600_000)
 
@@ -240,21 +258,29 @@ def patch_profile(body: ProfilePatch, x_device_token: str | None = Header(defaul
 
 
 @app.post("/api/profile/restore")
-def restore_profile(body: RestoreRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+def restore_profile(request: Request, body: RestoreRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
     user = _user_from_header(x_device_token)
+    _check_rate_limit(f"restore:ip:{_client_ip(request)}", max_req=20, window_s=60.0)
     _check_rate_limit(f"restore:{user['id']}", max_req=15, window_s=60.0)
     ok, restored_count, fresh_user = restore_account_by_recovery_key(user["id"], body.recovery_key)
     if not ok or not fresh_user:
         raise HTTPException(status_code=404, detail="Mã khôi phục không hợp lệ. Vui lòng kiểm tra lại định dạng MR-XXXX-XXXX.")
     eff_lang = fresh_user.get("lang") or "vi"
     latest_by_app = get_latest_assessments_by_app(fresh_user["id"])
+    pairs_raw = list_user_pairs(fresh_user["id"])
+    decorated_matches = [
+        {**m, "match": _decorate_pair_match(fresh_user, m["invite_code"], m["match"])}
+        for m in pairs_raw["matches"]
+    ]
     return {
         "restored": True,
         "restored_count": restored_count,
         "user": fresh_user,
         "history": [_decorate_assessment(fresh_user, r) for r in list_assessments(fresh_user["id"])],
+        "orders": list_orders(fresh_user["id"]),
         "synthesis": compute_synthesis_blueprint(latest_by_app, lang=eff_lang),
         "daily": get_daily_state(fresh_user["id"]),
+        "pairs": {"invites": pairs_raw["invites"], "matches": decorated_matches},
     }
 
 
@@ -309,10 +335,11 @@ def post_daily(body: DailyCheckinRequest, x_device_token: str | None = Header(de
 
 
 @app.post("/api/assess")
-async def run_assessment(body: AssessRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+async def run_assessment(request: Request, body: AssessRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
     if body.app_key not in VALID_APPS:
         raise HTTPException(status_code=400, detail="Ứng dụng không hợp lệ.")
     eff_lang = "en" if body.lang == "en" else "vi"
+    _check_rate_limit(f"assess:ip:{_client_ip(request)}", max_req=80, window_s=60.0)
     user = _user_from_header(x_device_token)
     _check_rate_limit(f"assess:{user['id']}", max_req=40, window_s=60.0)
 
@@ -395,36 +422,40 @@ def save_note(assessment_id: str, body: NotePatchRequest, x_device_token: str | 
 
 
 @app.post("/api/assessments/{assessment_id}/ask")
-async def ask_followup(assessment_id: str, body: AskFollowupRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+async def ask_followup(request: Request, assessment_id: str, body: AskFollowupRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+    _check_rate_limit(f"ask:ip:{_client_ip(request)}", max_req=45, window_s=60.0)
     user = _user_from_header(x_device_token)
     _check_rate_limit(f"ask:{user['id']}", max_req=25, window_s=60.0)
-    rec = get_assessment(assessment_id)
-    if not rec:
-        raise HTTPException(status_code=404, detail="Không tìm thấy hồ sơ.")
-    if rec["user_id"] != user["id"]:
-        raise HTTPException(status_code=403, detail="Bạn không có quyền truy cập hồ sơ này.")
 
-    has_main = user_has_scope(user, f"{rec['app_key']}_main") or user_has_scope(user, f"asm:{rec['id']}")
-    existing_qa = rec.get("custom_qa") or []
-    # Generous free experience: 1 free custom coaching question per assessment; unlimited when Pro/unlocked
-    if not has_main and len(existing_qa) >= 1:
-        return JSONResponse(
-            status_code=402,
-            content={
-                "error": "coach_quota_exceeded",
-                "message": "Bạn đã dùng câu hỏi tư vấn miễn phí cho hồ sơ này. Mở khoá báo cáo hoặc MIRRA Pro để hỏi không giới hạn.",
-            },
-        )
+    async with _get_user_lock(user["id"]):
+        user = get_or_create_user(user["device_token"])
+        rec = get_assessment(assessment_id)
+        if not rec:
+            raise HTTPException(status_code=404, detail="Không tìm thấy hồ sơ.")
+        if rec["user_id"] != user["id"]:
+            raise HTTPException(status_code=403, detail="Bạn không có quyền truy cập hồ sơ này.")
 
-    eff_lang = "en" if body.lang == "en" else "vi"
-    ai_answer, ai_src = await ask_gemini_followup(rec["app_key"], rec["result"], body.question, lang=eff_lang)
-    if not ai_answer:
-        ai_answer = answer_custom_question_fallback(rec["app_key"], rec["result"], body.question, lang=eff_lang)
-        ai_src = "mirra_coach"
+        has_main = user_has_scope(user, f"{rec['app_key']}_main") or user_has_scope(user, f"asm:{rec['id']}")
+        existing_qa = rec.get("custom_qa") or []
+        # Generous free experience: 1 free custom coaching question per assessment; unlimited when Pro/unlocked
+        if not has_main and len(existing_qa) >= 1:
+            return JSONResponse(
+                status_code=402,
+                content={
+                    "error": "coach_quota_exceeded",
+                    "message": "Bạn đã dùng câu hỏi tư vấn miễn phí cho hồ sơ này. Mở khoá báo cáo hoặc MIRRA Pro để hỏi không giới hạn.",
+                },
+            )
 
-    updated_qa = append_assessment_qa(user["id"], rec["id"], body.question, ai_answer, ai_src)
-    fresh = get_assessment(rec["id"])
-    return {"custom_qa": updated_qa, "assessment": _decorate_assessment(user, fresh)}
+        eff_lang = "en" if body.lang == "en" else "vi"
+        ai_answer, ai_src = await ask_gemini_followup(rec["app_key"], rec["result"], body.question, lang=eff_lang)
+        if not ai_answer:
+            ai_answer = answer_custom_question_fallback(rec["app_key"], rec["result"], body.question, lang=eff_lang)
+            ai_src = "mirra_coach"
+
+        updated_qa = append_assessment_qa(user["id"], rec["id"], body.question, ai_answer, ai_src)
+        fresh = get_assessment(rec["id"])
+        return {"custom_qa": updated_qa, "assessment": _decorate_assessment(user, fresh)}
 
 
 @app.get("/api/share/{share_slug}")
@@ -457,7 +488,9 @@ def fetch_public_share(share_slug: str) -> dict[str, Any]:
 def remove_assessment(assessment_id: str, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
     user = _user_from_header(x_device_token)
     ok = delete_assessment(user["id"], assessment_id)
-    return {"deleted": ok}
+    eff_lang = "en" if user.get("lang") == "en" else "vi"
+    latest_by_app = get_latest_assessments_by_app(user["id"])
+    return {"deleted": ok, "synthesis": compute_synthesis_blueprint(latest_by_app, lang=eff_lang)}
 
 
 @app.get("/api/orders")
@@ -476,7 +509,8 @@ def fetch_order(order_id: str, x_device_token: str | None = Header(default=None)
 
 
 @app.post("/api/checkout")
-async def start_checkout(body: CheckoutRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+async def start_checkout(request: Request, body: CheckoutRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+    _check_rate_limit(f"checkout:ip:{_client_ip(request)}", max_req=45, window_s=60.0)
     user = _user_from_header(x_device_token)
     _check_rate_limit(f"checkout:{user['id']}", max_req=30, window_s=60.0)
     if body.gateway not in ("stripe", "payos"):
@@ -485,11 +519,15 @@ async def start_checkout(body: CheckoutRequest, x_device_token: str | None = Hea
         order = await create_order(user["id"], body.product_key, body.scope_key, body.gateway, body.lang)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except RuntimeError as e:
+        raise HTTPException(status_code=502, detail=str(e))
     return {"order": order}
 
 
 @app.post("/api/orders/{order_id}/confirm-sandbox")
 def confirm_sandbox(order_id: str, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+    if not ALLOW_SANDBOX_CONFIRM:
+        raise HTTPException(status_code=403, detail="Sandbox confirmation disabled in production.")
     user = _user_from_header(x_device_token)
     try:
         res = complete_order(order_id, user_id=user["id"], require_sandbox=True)
@@ -511,11 +549,13 @@ async def stripe_webhook(request: Request) -> dict[str, Any]:
     raw = await request.body()
     sig = request.headers.get("stripe-signature", "")
     if not verify_stripe_sig(raw, sig):
+        logger.warning("Invalid Stripe webhook signature ip=%s", _client_ip(request))
         raise HTTPException(status_code=400, detail="Invalid Stripe signature")
     event = json.loads(raw.decode("utf-8"))
     if event.get("type") == "checkout.session.completed":
-        meta = (event.get("data", {}).get("object", {}) or {}).get("metadata") or {}
-        if meta.get("order_id"):
+        obj = event.get("data", {}).get("object", {}) or {}
+        meta = obj.get("metadata") or {}
+        if obj.get("payment_status") in (None, "paid") and meta.get("order_id"):
             complete_order(meta["order_id"], require_sandbox=False)
     return {"received": True}
 
@@ -524,13 +564,23 @@ async def stripe_webhook(request: Request) -> dict[str, Any]:
 async def payos_webhook(request: Request) -> dict[str, Any]:
     body = await request.json()
     if not verify_payos_webhook(body):
+        logger.warning("Invalid PayOS webhook signature ip=%s", _client_ip(request))
         raise HTTPException(status_code=400, detail="Invalid PayOS signature")
     data = body.get("data") or {}
+    if str(body.get("code", "")) != "00" or body.get("success", True) is False or str(data.get("code", "00")) != "00":
+        return {"received": True, "ignored": True}
     ext_ref = str(data.get("orderCode", ""))
     if ext_ref:
         with get_conn() as conn:
-            row = conn.execute("SELECT id FROM orders WHERE external_ref = ?", (ext_ref,)).fetchone()
+            row = conn.execute("SELECT id, amount_int FROM orders WHERE external_ref = ?", (ext_ref,)).fetchone()
         if row:
+            try:
+                paid_amount = int(data.get("amount", 0))
+            except (TypeError, ValueError):
+                paid_amount = 0
+            if paid_amount < int(row["amount_int"]):
+                logger.warning("PayOS underpaid webhook order=%s got=%s expected=%s", row["id"], paid_amount, row["amount_int"])
+                return {"received": True, "ignored": True}
             complete_order(row["id"], require_sandbox=False)
     return {"received": True}
 
@@ -548,16 +598,25 @@ def get_my_pairs(x_device_token: str | None = Header(default=None)) -> dict[str,
 
 
 @app.post("/api/pairs")
-def create_pair(body: PairCreateRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+def create_pair(request: Request, body: PairCreateRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+    _check_rate_limit(f"pairs_create:ip:{_client_ip(request)}", max_req=30, window_s=60.0)
     user = _user_from_header(x_device_token)
+    _check_rate_limit(f"pairs_create:{user['id']}", max_req=20, window_s=60.0)
     asm = get_assessment(body.assessment_id)
     if not asm:
         raise HTTPException(status_code=404, detail="Không tìm thấy hồ sơ gốc.")
     if asm["user_id"] != user["id"]:
         raise HTTPException(status_code=403, detail="Chỉ chủ sở hữu hồ sơ mới có thể tạo mã mời.")
-    code = "MR" + secrets.token_hex(2).upper()
     ts = now_vn()
+    code = ""
     with get_conn() as conn:
+        for _ in range(12):
+            cand = "MR" + secrets.token_hex(2).upper()
+            if not conn.execute("SELECT 1 FROM pair_invites WHERE code = ?", (cand,)).fetchone():
+                code = cand
+                break
+        if not code:
+            code = "MR" + secrets.token_hex(3).upper()
         conn.execute(
             """
             INSERT INTO pair_invites (code, host_user_id, host_assessment_id, host_name, app_key, created_at)
@@ -569,8 +628,10 @@ def create_pair(body: PairCreateRequest, x_device_token: str | None = Header(def
 
 
 @app.post("/api/pairs/{code}/join")
-def join_pair(code: str, body: PairJoinRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+def join_pair(request: Request, code: str, body: PairJoinRequest, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+    _check_rate_limit(f"pairs_join:ip:{_client_ip(request)}", max_req=40, window_s=60.0)
     user = _user_from_header(x_device_token)
+    _check_rate_limit(f"pairs_join:{user['id']}", max_req=25, window_s=60.0)
     clean_code = code.strip().upper()
     with get_conn() as conn:
         inv = conn.execute("SELECT * FROM pair_invites WHERE code = ?", (clean_code,)).fetchone()
@@ -590,6 +651,8 @@ def join_pair(code: str, body: PairJoinRequest, x_device_token: str | None = Hea
         g_asm = get_assessment(body.assessment_id)
         if not g_asm or g_asm["user_id"] != user["id"]:
             raise HTTPException(status_code=404, detail="Hãy hoàn thành bài đo của bạn trước khi ghép mã.")
+        if g_asm["app_key"] != inv["app_key"]:
+            raise HTTPException(status_code=400, detail="Hồ sơ ghép cần thuộc cùng ứng dụng với mã mời.")
         guest_res = g_asm["result"]
         guest_aid = g_asm["id"]
         eff_guest_name = (body.guest_name or "").strip()[:28] or ("Partner" if eff_lang == "en" else "Người ấy")
@@ -611,22 +674,31 @@ def join_pair(code: str, body: PairJoinRequest, x_device_token: str | None = Hea
         "code": clean_code,
         "match_id": saved["id"],
         "app_key": inv["app_key"],
-        "match": _decorate_pair_match(user, clean_code, match_data),
+        "match": _decorate_pair_match(user, clean_code, match_data, is_participant=True),
     }
 
 
 @app.get("/api/pairs/{code}")
-def get_pair(code: str, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+def get_pair(request: Request, code: str, x_device_token: str | None = Header(default=None)) -> dict[str, Any]:
+    _check_rate_limit(f"pairs_get:ip:{_client_ip(request)}", max_req=45, window_s=60.0)
     user = _user_from_header(x_device_token)
+    _check_rate_limit(f"pairs_get:{user['id']}", max_req=30, window_s=60.0)
     clean_code = code.strip().upper()
     with get_conn() as conn:
         inv = conn.execute("SELECT * FROM pair_invites WHERE code = ?", (clean_code,)).fetchone()
-        rows = conn.execute(
-            "SELECT id, host_name, guest_name, is_sample, match_json, created_at FROM pair_matches WHERE invite_code = ? ORDER BY created_at DESC LIMIT 10",
-            (clean_code,),
-        ).fetchall()
-    if not inv:
-        raise HTTPException(status_code=404, detail="Không tìm thấy mã hợp đôi.")
+        if not inv:
+            raise HTTPException(status_code=404, detail="Không tìm thấy mã hợp đôi.")
+        is_host = inv["host_user_id"] == user["id"]
+        if is_host:
+            rows = conn.execute(
+                "SELECT id, host_user_id, guest_user_id, host_name, guest_name, is_sample, match_json, created_at FROM pair_matches WHERE invite_code = ? ORDER BY created_at DESC LIMIT 10",
+                (clean_code,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, host_user_id, guest_user_id, host_name, guest_name, is_sample, match_json, created_at FROM pair_matches WHERE invite_code = ? AND guest_user_id = ? ORDER BY created_at DESC LIMIT 10",
+                (clean_code, user["id"]),
+            ).fetchall()
     matches = [
         {
             "id": r["id"],
@@ -634,7 +706,12 @@ def get_pair(code: str, x_device_token: str | None = Header(default=None)) -> di
             "guest_name": r["guest_name"],
             "is_sample": bool(r["is_sample"]),
             "created_at": r["created_at"],
-            "match": _decorate_pair_match(user, clean_code, json.loads(r["match_json"])),
+            "match": _decorate_pair_match(
+                user,
+                clean_code,
+                json.loads(r["match_json"]),
+                is_participant=(r["host_user_id"] == user["id"] or r["guest_user_id"] == user["id"]),
+            ),
         }
         for r in rows
     ]

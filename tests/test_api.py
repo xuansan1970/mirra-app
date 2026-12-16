@@ -1,9 +1,11 @@
 from __future__ import annotations
 import hashlib
 import hmac
+import json
 import os
 import sys
 import time
+from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -15,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 
 from fastapi.testclient import TestClient  # noqa: E402
 from backend.main import app  # noqa: E402
-from backend.database import get_conn, now_vn  # noqa: E402
+from backend.database import get_conn, now_vn, today_vn  # noqa: E402
 from backend.services import payments as payments_svc  # noqa: E402
 
 
@@ -217,14 +219,17 @@ def run_all() -> None:
         ok("synthesis_4_of_4", syn["completed_count"] == 4 and syn["overall_index"] > 0 and syn["next_recommended"] is None and all(p["done"] for p in syn["pillars"]), str(syn))
 
         # Insert a past broken streak (5 & 6 days ago) + check in today => streak MUST be 1, longest_streak MUST be 2!
+        today_d = date.fromisoformat(today_vn())
+        d_6 = (today_d - timedelta(days=6)).isoformat()
+        d_5 = (today_d - timedelta(days=5)).isoformat()
         with get_conn() as conn:
             conn.execute(
-                "INSERT INTO daily_checkins (user_id, checkin_date, mood_key, insight_json, created_at) VALUES (?, '2026-12-10', 'focused', '{}', '2026-12-10 09:00:00+07:00')",
-                (s1["user"]["id"],),
+                "INSERT INTO daily_checkins (user_id, checkin_date, mood_key, insight_json, created_at) VALUES (?, ?, 'focused', '{}', ?)",
+                (s1["user"]["id"], d_6, f"{d_6} 09:00:00+07:00"),
             )
             conn.execute(
-                "INSERT INTO daily_checkins (user_id, checkin_date, mood_key, insight_json, created_at) VALUES (?, '2026-12-11', 'inspired', '{}', '2026-12-11 09:00:00+07:00')",
-                (s1["user"]["id"],),
+                "INSERT INTO daily_checkins (user_id, checkin_date, mood_key, insight_json, created_at) VALUES (?, ?, 'inspired', '{}', ?)",
+                (s1["user"]["id"], d_5, f"{d_5} 09:00:00+07:00"),
             )
         d_res = client.post("/api/daily", headers=u1, json={"mood_key": "focused", "lang": "vi"}).json()["daily"]
         ok(
@@ -275,6 +280,93 @@ def run_all() -> None:
 
         pair_detail = client.get(f"/api/pairs/{code}", headers=u1).json()
         ok("pair_keeps_multiple_guests", len(pair_detail["matches"]) == 2 and pair_detail["matches"][0]["match"]["deep_unlocked"] is True)
+
+        # 12b. Regression tests: malformed assess inputs (no 500), PayOS webhook validation, pair privacy & cross-app guard, MindAge secure vs avoidant
+        r_bad_pol = client.post(
+            "/api/assess",
+            headers={"X-Device-Token": "dev_qc_malformed_01"},
+            json={"app_key": "polarity", "lang": "vi", "answers": [{"m": "bad", "f": 10, "a": 5}]},
+        )
+        ok("malformed_polarity_no_500", r_bad_pol.status_code == 200, r_bad_pol.text)
+
+        r_bad_ma = client.post(
+            "/api/assess",
+            headers={"X-Device-Token": "dev_qc_malformed_02"},
+            json={"app_key": "mindage", "lang": "vi", "real_age": -50, "answers": [{"d": "oops"}]},
+        )
+        ok("malformed_mindage_clean_422", r_bad_ma.status_code == 422, r_bad_ma.text)
+
+        r_ma_sec = client.post(
+            "/api/assess",
+            headers=u1,
+            json={"app_key": "mindage", "lang": "vi", "real_age": 26, "answers": [{"d": 8, "f": 8, "soc": 8, "st": "secure"}] * 6},
+        ).json()["assessment"]
+        r_ma_avo = client.post(
+            "/api/assess",
+            headers=u1,
+            json={"app_key": "mindage", "lang": "vi", "real_age": 26, "answers": [{"d": 6, "f": 6, "soc": 4, "st": "avoidant"}] * 6},
+        ).json()["assessment"]
+        ok(
+            "mindage_secure_vs_avoidant_distinct",
+            r_ma_sec["result"]["deep_text"] != r_ma_avo["result"]["deep_text"],
+            f"{r_ma_sec['result']['deep_text']} vs {r_ma_avo['result']['deep_text']}",
+        )
+
+        # FirstGlance pair label is photo-specific (not cognitive sync)
+        inv_fg = client.post("/api/pairs", headers=u1, json={"assessment_id": fg1_id, "host_name": "San"}).json()
+        m_fg = client.post(f"/api/pairs/{inv_fg['code']}/join", headers=u2, json={"use_sample": True, "sample_persona": "resonator", "lang": "vi"}).json()
+        ok("firstglance_pair_not_cognitive_label", m_fg["match"]["dynamic_label"] != "Đồng Bộ Tư Duy Tốc Độ Cao", str(m_fg))
+
+        # Cross-app pair join blocked with HTTP 400
+        r_fg_u2 = client.post(
+            "/api/assess",
+            headers=u2,
+            json={"app_key": "mindmirror", "lang": "vi", "answers": [{"s": {"einstein": 20, "edison": 10, "davinci": 10, "tesla": 10}}] * 6},
+        ).json()["assessment"]
+        r_cross_join = client.post(f"/api/pairs/{code}/join", headers=u2, json={"assessment_id": r_fg_u2["id"], "lang": "vi"})
+        ok("block_cross_app_pair_join_400", r_cross_join.status_code == 400, r_cross_join.text)
+
+        # Unrelated Pro user u3 cannot read host u1's match list or unlock strangers' pairs
+        pair_stranger = client.get(f"/api/pairs/{code}", headers=u3).json()
+        ok("pair_privacy_non_participant", len(pair_stranger["matches"]) == 0 and pair_stranger["match"] is None, str(pair_stranger))
+
+        # Recovery restore transfers paid orders without leaving asm:<old_id> orphan scopes
+        ok("restore_transfers_orders", len(good_rest.json().get("orders", [])) >= 3, str(good_rest.json().get("orders")))
+
+        # PayOS v2 webhook signature with None fields + code != 00 & underpayment checks
+        orig_payos_key = payments_svc.PAYOS_CHECKSUM_KEY
+        payments_svc.PAYOS_CHECKSUM_KEY = "payos_test_checksum_key"
+        try:
+            with get_conn() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO orders (id, user_id, product_key, scope_key, gateway, mode, currency, amount_int, status, external_ref, created_at)
+                    VALUES ('ord_payos_test1', ?, 'polarity_main', 'polarity_main', 'payos', 'live', 'VND', 49000, 'pending', '9912345678', ?)
+                    """,
+                    (s1["user"]["id"], now_vn()),
+                )
+            payos_data_fail = {"orderCode": 9912345678, "amount": 49000, "code": "01", "counterAccountName": None}
+            sig_fail = payments_svc._payos_signature(payos_data_fail, "payos_test_checksum_key")
+            wh_fail = client.post("/api/webhooks/payos", json={"code": "01", "success": False, "data": payos_data_fail, "signature": sig_fail})
+            with get_conn() as conn:
+                st_after_fail = conn.execute("SELECT status FROM orders WHERE id = 'ord_payos_test1'").fetchone()["status"]
+            ok("payos_webhook_ignores_non_00", wh_fail.status_code == 200 and st_after_fail == "pending")
+
+            payos_data_under = {"orderCode": 9912345678, "amount": 1000, "code": "00", "counterAccountName": None}
+            sig_under = payments_svc._payos_signature(payos_data_under, "payos_test_checksum_key")
+            client.post("/api/webhooks/payos", json={"code": "00", "success": True, "data": payos_data_under, "signature": sig_under})
+            with get_conn() as conn:
+                st_after_under = conn.execute("SELECT status FROM orders WHERE id = 'ord_payos_test1'").fetchone()["status"]
+            ok("payos_webhook_blocks_underpaid", st_after_under == "pending")
+
+            payos_data_ok = {"orderCode": 9912345678, "amount": 49000, "code": "00", "counterAccountName": None}
+            sig_ok = payments_svc._payos_signature(payos_data_ok, "payos_test_checksum_key")
+            wh_ok = client.post("/api/webhooks/payos", json={"code": "00", "success": True, "data": payos_data_ok, "signature": sig_ok})
+            with get_conn() as conn:
+                st_after_ok = conn.execute("SELECT status FROM orders WHERE id = 'ord_payos_test1'").fetchone()["status"]
+            ok("payos_webhook_none_field_unlocks_paid", wh_ok.status_code == 200 and st_after_ok == "paid")
+        finally:
+            payments_svc.PAYOS_CHECKSUM_KEY = orig_payos_key
 
         # 13. Delete ownership enforcement
         del_other = client.delete(f"/api/assessments/{asm_pol['id']}", headers=u2).json()

@@ -15,16 +15,18 @@ import {
 import {
   GlassActionButton,
   GlassButton,
-  GlassCounter,
   GlassSlideToConfirm
 } from "./GlassPrimitives";
 import { MatchSyncRing } from "./Visuals";
+
+import { fmtUsd, fmtVnd } from "./PaywallSheet";
 
 export function PairView({
   lang = "vi",
   dark = false,
   history = [],
   pairs = { invites: [], matches: [] },
+  pricing = {},
   user = null,
   initialCode = "",
   pendingAssessmentId = "",
@@ -112,8 +114,25 @@ export function PairView({
   }
 
   async function handleJoin(useSample = false) {
-    const clean = joinCode.trim().toUpperCase();
-    if (!clean) {
+    let clean = joinCode.trim().toUpperCase();
+    if (!clean && useSample && selectedId) {
+      setErr("");
+      setBusy(true);
+      try {
+        const created = await api.createPair({
+          assessment_id: selectedId,
+          host_name: hostName.trim() || (en ? "You" : "Bạn")
+        });
+        clean = created.code;
+        setCreatedCode(clean);
+        setJoinCode(clean);
+        setActivePairCode(clean);
+      } catch (e) {
+        setErr(e.message || (en ? "Could not create invite code." : "Không thể tạo mã mời."));
+        setBusy(false);
+        return;
+      }
+    } else if (!clean) {
       setErr(en ? "Enter a 6-character code (e.g. MR4A2F)." : "Nhập mã mời 6 ký tự (ví dụ MR4A2F).");
       return;
     }
@@ -144,6 +163,8 @@ export function PairView({
   const inviteUrl = createdCode ? buildAppUrl({ pair: createdCode }) : "";
   const savedMatches = pairs?.matches || [];
   const matchScoreNum = Number(matchResult?.score || 0);
+  const pairSpec = pricing.pair_deep || { vnd: 29000, usd_cents: 149 };
+  const pairPriceText = en ? fmtUsd(pairSpec.usd_cents) : fmtVnd(pairSpec.vnd);
 
   return (
     <div className="stack-lg">
@@ -293,7 +314,7 @@ export function PairView({
               </GlassButton>
               <GlassButton
                 size="md"
-                disabled={busy || !joinCode.trim()}
+                disabled={busy || (!joinCode.trim() && !selectedId)}
                 onClick={() => handleJoin(true)}
               >
                 {t.trySampleMatch}
@@ -332,18 +353,34 @@ export function PairView({
           <div className="lg-stage-well">
             <div className="hero-split">
               <div className="stack-sm">
-                <div className="t-score-xl num">
-                  <GlassCounter value={matchScoreNum} />
-                  <span>%</span>
-                </div>
+                <span className="badge badge-blue">
+                  <span className="dot" />
+                  {matchResult.dynamic_label || (en ? "Compatibility Index" : "Độ đồng bộ")}
+                </span>
                 <h2 className="t-h1">
                   {matchResult.host_name} × {matchResult.guest_name}
                 </h2>
                 <p className="t-body">{matchResult.strength}</p>
               </div>
-              <MatchSyncRing score={matchScoreNum} />
+              <div className="row-center">
+                <MatchSyncRing score={matchScoreNum} />
+              </div>
             </div>
           </div>
+
+          {(matchResult.dimensions || []).length > 0 && (
+            <div className="bento-4">
+              {matchResult.dimensions.map((d, i) => (
+                <div key={i} className="bento-tile">
+                  <span className="bento-lbl">{d.label}</span>
+                  <strong className="bento-val num">{d.score}%</strong>
+                  <div className="bar-bg">
+                    <div className={`bar-fill ${d.tone || ""}`} style={{ width: `${Math.min(100, Math.max(8, d.score))}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="grid g2">
             <div className="card-soft">
@@ -377,7 +414,7 @@ export function PairView({
               <div className="blur-wrap">
                 <div className="blur-txt" aria-hidden="true">
                   <p>{en ? "Under deadline or financial stress, one partner demands immediate closure while the other needs 20 minutes of quiet space before speaking." : t.blurPreviewPairVi}</p>
-                  <p>{en ? "Without a shared cooldown phrase, minor disagreements replay every quarter." : t.blurPreviewPairVi}</p>
+                  <p>{en ? "Shared trigger: silent withdrawal vs urgency." : "Tín hiệu kích hoạt: một bên rút lui im lặng khi bên kia muốn chốt ngay."}</p>
                 </div>
                 <div className="blur-cta">
                   <div className="w-full max-w-[320px]">
@@ -390,7 +427,7 @@ export function PairView({
                       resetAfter={1400}
                       onConfirm={() => onRequestUnlock("pair_deep", `pair:${activePairCode}`)}
                     >
-                      {en ? "Slide to unlock · $1.49" : "Trượt để mở va chạm · 29.000 ₫"}
+                      {en ? `Slide to unlock · ${pairPriceText}` : `Trượt mở điểm va chạm · ${pairPriceText}`}
                     </GlassSlideToConfirm>
                   </div>
                   <GlassButton
@@ -401,7 +438,7 @@ export function PairView({
                     iconPosition="start"
                     onClick={() => onRequestUnlock("pair_deep", `pair:${activePairCode}`)}
                   >
-                    {en ? "Unlock Conflict Radar · $1.49" : "Mở điểm va chạm · 29.000 ₫"}
+                    {en ? `Unlock Conflict Radar · ${pairPriceText}` : `Mở điểm va chạm · ${pairPriceText}`}
                   </GlassButton>
                 </div>
               </div>

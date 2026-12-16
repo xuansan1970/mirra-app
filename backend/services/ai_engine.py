@@ -1,5 +1,6 @@
 from __future__ import annotations
 import json
+import logging
 import re
 import httpx
 from typing import Any
@@ -11,6 +12,7 @@ from ..config import (
     GEMINI_TIMEOUT_S,
 )
 
+logger = logging.getLogger("mirra.ai")
 GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
@@ -20,6 +22,18 @@ def _extract_json_obj(raw: str) -> dict[str, Any]:
         cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
         cleaned = re.sub(r"\s*```$", "", cleaned)
     return json.loads(cleaned)
+
+
+def _extract_candidate_text(candidate: dict[str, Any]) -> str:
+    parts = (candidate.get("content") or {}).get("parts") or []
+    texts: list[str] = []
+    for p in parts:
+        if not isinstance(p, dict) or p.get("thought") is True:
+            continue
+        txt = p.get("text")
+        if isinstance(txt, str) and txt.strip():
+            texts.append(txt)
+    return "".join(texts).strip()
 
 
 async def _call_gemini_json(parts: list[dict[str, Any]], temperature: float = 0.65) -> tuple[dict[str, Any] | None, str]:
@@ -52,29 +66,40 @@ async def _call_gemini_json(parts: list[dict[str, Any]], temperature: float = 0.
                     json=body,
                 )
                 if resp.status_code == 429:
+                    logger.warning("Gemini rate limit 429 model=%s", model)
                     last_status = "fallback_rate_limit_429"
                     continue
                 if resp.status_code == 503:
+                    logger.warning("Gemini overloaded 503 model=%s", model)
                     last_status = "fallback_overloaded_503"
                     continue
                 if resp.status_code != 200:
+                    logger.warning("Gemini non-200 status=%s model=%s", resp.status_code, model)
                     last_status = f"fallback_http_{resp.status_code}"
                     continue
 
                 data = resp.json()
                 candidates = data.get("candidates") or []
                 if not candidates:
+                    logger.warning("Gemini empty candidates model=%s", model)
                     last_status = "fallback_empty_candidate"
                     continue
-                text = candidates[0]["content"]["parts"][0]["text"]
+                text = _extract_candidate_text(candidates[0])
+                if not text:
+                    logger.warning("Gemini empty text part model=%s", model)
+                    last_status = "fallback_empty_candidate"
+                    continue
                 parsed = _extract_json_obj(text)
                 if isinstance(parsed, dict):
                     return parsed, f"gemini:{model}"
+                logger.warning("Gemini non-dict JSON model=%s", model)
                 last_status = "fallback_parse_error"
             except httpx.TimeoutException:
+                logger.warning("Gemini timeout model=%s timeout=%s", model, GEMINI_TIMEOUT_S)
                 last_status = "fallback_timeout"
                 continue
-            except Exception:
+            except Exception as exc:
+                logger.warning("Gemini parse/client error model=%s err=%s", model, type(exc).__name__)
                 last_status = "fallback_parse_error"
                 continue
 
@@ -127,7 +152,7 @@ async def enrich_with_gemini(
 
     parts: list[dict[str, Any]] = [{"text": prompt}]
     photo_b64 = payload.get("photo_base64")
-    if app_key == "firstglance" and isinstance(photo_b64, str) and len(photo_b64) < 1_500_000:
+    if app_key == "firstglance" and isinstance(photo_b64, str) and len(photo_b64) <= 1_600_000:
         mime = "image/jpeg"
         if photo_b64.startswith("data:image/png"):
             mime = "image/png"
@@ -147,10 +172,14 @@ async def enrich_with_gemini(
         enriched["cliffhanger"] = str(parsed["cliffhanger"]).strip()
     if parsed.get("deep_text"):
         enriched["deep_text"] = str(parsed["deep_text"]).strip()
-    if isinstance(parsed.get("do_list"), list) and len(parsed["do_list"]) >= 2:
-        enriched["do_list"] = [str(x).strip() for x in parsed["do_list"][:2] if str(x).strip()]
-    if isinstance(parsed.get("dont_list"), list) and len(parsed["dont_list"]) >= 2:
-        enriched["dont_list"] = [str(x).strip() for x in parsed["dont_list"][:2] if str(x).strip()]
+    if isinstance(parsed.get("do_list"), list):
+        clean_do = [str(x).strip() for x in parsed["do_list"][:2] if str(x).strip()]
+        if len(clean_do) >= 2:
+            enriched["do_list"] = clean_do
+    if isinstance(parsed.get("dont_list"), list):
+        clean_dont = [str(x).strip() for x in parsed["dont_list"][:2] if str(x).strip()]
+        if len(clean_dont) >= 2:
+            enriched["dont_list"] = clean_dont
     if isinstance(parsed.get("addon_answers"), list):
         addons = [dict(a) for a in enriched.get("addons", [])]
         for idx, ans_txt in enumerate(parsed["addon_answers"][: len(addons)]):

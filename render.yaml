@@ -3,7 +3,22 @@ services:
     name: mirra-app
     runtime: docker
     plan: free
+    # IMPORTANT for production persistence: upgrade plan from 'free' and attach a Render Persistent Disk at /var/data
+    # (or point DATABASE_PATH to an external persistent volume) so SQLite data survives restarts and 15m idle sleep.
+    # disk:
+    #   name: mirra-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
+    healthCheckPath: /api/health
     envVars:
+      - key: APP_BASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: ALLOW_SANDBOX_CONFIRM
+        value: "0"
+      - key: DATABASE_PATH
+        value: "/var/data/mirra.db"
       - key: FREE_QUOTA
         value: "2"
       - key: GEMINI_PRIMARY_MODEL

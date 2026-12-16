@@ -11,7 +11,6 @@ VN_TZ = timezone(timedelta(hours=7))
 
 APP_BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:8000").rstrip("/")
 FREE_QUOTA = max(1, int(os.getenv("FREE_QUOTA", "2")))
-ALLOW_SANDBOX_CONFIRM = os.getenv("ALLOW_SANDBOX_CONFIRM", "1").strip() == "1"
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_PRIMARY_MODEL = os.getenv("GEMINI_PRIMARY_MODEL", "gemini-2.5-flash").strip()
@@ -25,6 +24,29 @@ STRIPE_WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET", "").strip()
 PAYOS_CLIENT_ID = os.getenv("PAYOS_CLIENT_ID", "").strip()
 PAYOS_API_KEY = os.getenv("PAYOS_API_KEY", "").strip()
 PAYOS_CHECKSUM_KEY = os.getenv("PAYOS_CHECKSUM_KEY", "").strip()
+
+_raw_sandbox = os.getenv("ALLOW_SANDBOX_CONFIRM")
+if _raw_sandbox is not None and _raw_sandbox.strip() != "":
+    ALLOW_SANDBOX_CONFIRM = _raw_sandbox.strip() == "1"
+else:
+    ALLOW_SANDBOX_CONFIRM = not (
+        bool(STRIPE_SECRET_KEY) or bool(PAYOS_CLIENT_ID and PAYOS_API_KEY and PAYOS_CHECKSUM_KEY)
+    )
+
+_default_cors = [
+    APP_BASE_URL,
+    "http://127.0.0.1:8000",
+    "http://localhost:8000",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+_raw_cors = os.getenv("CORS_ORIGINS", "").strip()
+_parsed_cors = [o.strip().rstrip("/") for o in _raw_cors.split(",") if o.strip()] if _raw_cors else []
+CORS_ORIGINS: list[str] = []
+for _origin in [*_parsed_cors, *_default_cors]:
+    _clean_origin = _origin.rstrip("/")
+    if _clean_origin and _clean_origin not in CORS_ORIGINS:
+        CORS_ORIGINS.append(_clean_origin)
 
 DB_PATH = Path(os.getenv("DATABASE_PATH", str(ROOT_DIR / "data" / "mirra.db")))
 

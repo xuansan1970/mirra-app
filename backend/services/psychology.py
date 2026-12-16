@@ -2,14 +2,45 @@ from __future__ import annotations
 from typing import Any
 
 
+def _safe_int(val: Any, default: int, lo: int | None = None, hi: int | None = None) -> int:
+    try:
+        if isinstance(val, bool):
+            out = default
+        else:
+            out = int(round(float(val)))
+    except (TypeError, ValueError, OverflowError):
+        out = default
+    if lo is not None and out < lo:
+        out = lo
+    if hi is not None and out > hi:
+        out = hi
+    return out
+
+
+def _safe_float(val: Any, default: float, lo: float | None = None, hi: float | None = None) -> float:
+    try:
+        if isinstance(val, bool):
+            out = default
+        else:
+            out = float(val)
+    except (TypeError, ValueError, OverflowError):
+        out = default
+    if lo is not None and out < lo:
+        out = lo
+    if hi is not None and out > hi:
+        out = hi
+    return out
+
+
 def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi") -> dict[str, Any]:
     en = lang == "en"
-    answers = payload.get("answers") or []
+    raw_answers = payload.get("answers")
+    answers = [a for a in raw_answers if isinstance(a, dict)] if isinstance(raw_answers, list) else []
 
     if app_key == "polarity":
-        m = sum(int(a.get("m", 12)) for a in answers) if answers else 68
-        f = sum(int(a.get("f", 12)) for a in answers) if answers else 32
-        act = sum(int(a.get("a", 14)) for a in answers) if answers else 72
+        m = sum(_safe_int(a.get("m"), 12, 0, 100) for a in answers) if answers else 68
+        f = sum(_safe_int(a.get("f"), 12, 0, 100) for a in answers) if answers else 32
+        act = sum(_safe_int(a.get("a"), 14, 0, 100) for a in answers) if answers else 72
         total = max(1, m + f)
         mp = max(14, min(88, round((m / total) * 100)))
         fp = 100 - mp
@@ -192,17 +223,18 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
     if app_key == "mindmirror":
         totals = {"einstein": 0, "edison": 0, "davinci": 0, "tesla": 0}
         for a in answers:
-            sc = a.get("s") or {}
+            sc = a.get("s")
+            sc = sc if isinstance(sc, dict) else {}
             for k in totals:
-                totals[k] += int(sc.get(k, 12))
+                totals[k] += _safe_int(sc.get(k), 12, 0, 100)
         if not answers:
             totals = {"einstein": 124, "edison": 92, "davinci": 98, "tesla": 106}
         max_raw = max(1, len(answers) * 28 if answers else 140)
         pcts = {k: max(42, min(97, round((v / max_raw) * 100))) for k, v in totals.items()}
         top_key = max(pcts, key=lambda k: pcts[k])
         top_score = pcts[top_key]
-        avg_ms = payload.get("avg_ms") or 2600
-        sec = round(max(0.5, float(avg_ms) / 1000.0), 1)
+        avg_ms = _safe_float(payload.get("avg_ms"), 2600.0, 200.0, 600_000.0)
+        sec = round(max(0.5, avg_ms / 1000.0), 1)
         g_meta = {
             "einstein": {
                 "name": "Albert Einstein",
@@ -297,12 +329,13 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
         }
 
     if app_key == "firstglance":
-        pm = payload.get("photo_metrics") or {"light": 82, "contrast": 74, "warmth": 62, "symmetry": 86, "sharpness": 78, "source": "Portrait"}
-        light = max(25, min(98, int(pm.get("light", 82))))
-        contrast = max(25, min(98, int(pm.get("contrast", 74))))
-        warmth = max(25, min(98, int(pm.get("warmth", 62))))
-        symmetry = max(40, min(98, int(pm.get("symmetry", 86))))
-        sharpness = max(35, min(98, int(pm.get("sharpness", 78))))
+        raw_pm = payload.get("photo_metrics")
+        pm = raw_pm if isinstance(raw_pm, dict) else {"light": 82, "contrast": 74, "warmth": 62, "symmetry": 86, "sharpness": 78, "source": "Portrait"}
+        light = _safe_int(pm.get("light"), 82, 25, 98)
+        contrast = _safe_int(pm.get("contrast"), 74, 25, 98)
+        warmth = _safe_int(pm.get("warmth"), 62, 25, 98)
+        symmetry = _safe_int(pm.get("symmetry"), 86, 40, 98)
+        sharpness = _safe_int(pm.get("sharpness"), 78, 35, 98)
         trust = max(52, min(97, round(light * 0.38 + symmetry * 0.34 + warmth * 0.16 + sharpness * 0.12)))
         auth = max(50, min(96, round(contrast * 0.42 + symmetry * 0.30 + sharpness * 0.16 + (100 - warmth) * 0.12)))
         warm = max(48, min(97, round(warmth * 0.52 + light * 0.30 + symmetry * 0.18)))
@@ -394,14 +427,17 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
         }
 
     # MindAge
-    bio = max(16, min(72, int(payload.get("real_age") or 26)))
-    d_emo = sum(int(a.get("d", 6)) for a in answers) if answers else 22
-    d_fin = sum(int(a.get("f", a.get("d", 6))) for a in answers) if answers else 24
-    d_soc = sum(int(a.get("soc", a.get("d", 5))) for a in answers) if answers else 18
+    bio = _safe_int(payload.get("real_age"), 26, 16, 72)
+    d_emo = sum(_safe_int(a.get("d"), 6, -30, 30) for a in answers) if answers else 22
+    d_fin = sum(_safe_int(a.get("f", a.get("d")), 6, -30, 30) for a in answers) if answers else 24
+    d_soc = sum(_safe_int(a.get("soc", a.get("d")), 5, -30, 30) for a in answers) if answers else 18
     styles = {"secure": 0, "anxious": 0, "avoidant": 0}
     for a in answers:
         st = a.get("st", "secure")
-        styles[st] = styles.get(st, 0) + 1
+        if isinstance(st, str) and st in styles:
+            styles[st] += 1
+        else:
+            styles["secure"] += 1
     top_st = max(styles, key=lambda k: styles[k]) if answers else "secure"
     mental = max(16, min(76, round(bio + d_emo * 0.42)))
     fin_age = max(16, min(76, round(bio + d_fin * 0.45)))
@@ -448,6 +484,10 @@ def compute_base_profile(app_key: str, payload: dict[str, Any], lang: str = "vi"
             if top_st == "anxious" and en
             else "Sự im lặng mập mờ kích hoạt cảm giác vội vàng — dễ làm bạn nhượng bộ sớm hoặc chi tiền giải toả cảm xúc."
             if top_st == "anxious"
+            else "Your steadiness makes people rely on you early, which can quietly pull you into carrying unspoken emotional weight for less-grounded peers."
+            if top_st == "secure" and en
+            else "Sự điềm tĩnh khiến người khác sớm dựa vào bạn, dễ vô tình kéo bạn vào vai gánh hộ kỳ vọng cảm xúc cho những người chưa vững bằng."
+            if top_st == "secure"
             else "Carrying everything solo protects pride short term, yet quietly creates distance and makes you skip collaboration leverage."
             if en
             else "Tự gánh mọi thứ một mình giúp bạn thấy an toàn trước mắt nhưng vô tình tạo khoảng cách với người thân và bỏ lỡ đòn bẩy hợp tác."
@@ -543,11 +583,13 @@ def build_sample_guest_profile(app_key: str, persona: str = "resonator", lang: s
 
 def compute_pair_match(host_res: dict[str, Any], guest_res: dict[str, Any], host_name: str, guest_name: str, lang: str = "vi") -> dict[str, Any]:
     en = lang == "en"
-    h_m = host_res.get("metrics", {})
-    g_m = guest_res.get("metrics", {})
+    h_m = host_res.get("metrics") or {}
+    g_m = guest_res.get("metrics") or {}
+    h_app = host_res.get("app_key")
+    g_app = guest_res.get("app_key")
 
-    if host_res.get("app_key") == "polarity" and guest_res.get("app_key") == "polarity":
-        diff = abs(int(h_m.get("mp", 60)) - int(g_m.get("mp", 40)))
+    if h_app == "polarity" and g_app == "polarity":
+        diff = abs(_safe_int(h_m.get("mp"), 60) - _safe_int(g_m.get("mp"), 40))
         score = max(68, min(97, 95 - abs(diff - 30) // 2))
         comm = max(66, min(96, score - 2 + (4 if diff >= 20 else -3)))
         stress_sync = max(60, min(94, 88 - abs(diff - 25) // 2))
@@ -572,23 +614,83 @@ def compute_pair_match(host_res: dict[str, Any], guest_res: dict[str, Any], host
             if en
             else "Check-in 10 phút mỗi tối Chủ nhật: 1 điều vui, 1 điểm cấn nhẹ, 1 mong muốn cụ thể."
         )
+    elif h_app == "firstglance" and g_app == "firstglance":
+        t1, a1, w1 = _safe_int(h_m.get("trust"), 78), _safe_int(h_m.get("auth"), 76), _safe_int(h_m.get("warm"), 76)
+        t2, a2, w2 = _safe_int(g_m.get("trust"), 78), _safe_int(g_m.get("auth"), 76), _safe_int(g_m.get("warm"), 76)
+        delta_sum = abs(t1 - t2) + abs(a1 - a2) + abs(w1 - w2)
+        score = max(72, min(97, 94 - delta_sum // 5))
+        comm = max(70, min(96, round((w1 + w2) / 2)))
+        stress_sync = max(68, min(95, round((t1 + t2) / 2)))
+        longevity = max(70, min(96, round((score + comm + stress_sync) / 3)))
+        dynamic_label = "Visual Aura Harmony" if en else "Tương Thích Khí Chất Khung Hình"
+        strength = (
+            f"{host_name} and {guest_name} project {score}% complementary first-sight chemistry — balancing authority ({round((a1 + a2) / 2)}%) and approachable warmth ({comm}%)."
+            if en
+            else f"{host_name} và {guest_name} tạo tổng hoà ấn tượng đầu tiên đạt {score}% — cân bằng giữa độ uy tín ({round((a1 + a2) / 2)}%) và thiện cảm tự nhiên ({comm}%)."
+        )
+        conflict = (
+            "Contrasting lighting cues make one portrait read noticeably sharper while the other feels softer. Match soft 45° daylight and headroom to look cohesive side by side."
+            if en
+            else "Chênh lệch độ tương phản ánh sáng làm một người trông sắc lạnh hơn người còn lại khi đứng chung khung hình. Nên cùng dùng ánh sáng tự nhiên góc 45° để đồng điệu khí chất."
+        )
+        ritual = (
+            "Keep eye-line level and warm skin tone aligned when taking joint or team photos."
+            if en
+            else "Canh ngang tầm mắt và giữ tông màu ấm đồng nhất mỗi khi chụp ảnh đôi hoặc ảnh đội nhóm."
+        )
+    elif h_app == "mindage" and g_app == "mindage":
+        m1, f1, s1_age = _safe_int(h_m.get("mental"), 28), _safe_int(h_m.get("fin_age"), 28), _safe_int(h_m.get("soc_age"), 28)
+        m2, f2, s2_age = _safe_int(g_m.get("mental"), 28), _safe_int(g_m.get("fin_age"), 28), _safe_int(g_m.get("soc_age"), 28)
+        age_gap = abs(m1 - m2) + abs(f1 - f2)
+        score = max(68, min(97, 95 - age_gap // 2))
+        comm = max(66, min(96, 94 - abs(s1_age - s2_age)))
+        stress_sync = max(64, min(95, 92 - abs(m1 - m2)))
+        longevity = max(68, min(96, round((score + comm + stress_sync) / 3)))
+        dynamic_label = (
+            ("Maturity Cadence Match" if en else "Đồng Điệu Độ Chín Tâm Hồn")
+            if age_gap <= 8
+            else ("Cross-Pace Growth Pair" if en else "Cặp Bù Nhịp Trưởng Thành")
+        )
+        strength = (
+            f"{host_name} (emotional age {m1}) and {guest_name} (emotional age {m2}) align at {score}% across life pacing and financial habits."
+            if en
+            else f"{host_name} (tuổi cảm xúc {m1}) và {guest_name} (tuổi cảm xúc {m2}) đạt {score}% độ khớp về nhịp sống và kỷ luật tài chính."
+        )
+        conflict = (
+            "Unspoken expectations around saving vs. spontaneity surface when tired. Set 1 shared budget boundary and a 24-hour rule for unplanned spends."
+            if en
+            else "Khác biệt ngầm về thói quen chi tiêu và mức độ chủ động dễ lộ rõ khi hai người mệt mỏi. Chốt trước 1 ngưỡng chi chung và quy tắc đợi 24 giờ."
+        )
+        ritual = (
+            "Monthly 15-minute alignment on money comfort zone and energy bandwidth."
+            if en
+            else "Dành 15 phút mỗi đầu tháng rà lại mức chi tiêu thoải mái và lịch nghỉ ngơi chung."
+        )
     else:
-        s1 = int(h_m.get("score", 78))
-        s2 = int(g_m.get("score", 74))
-        score = max(70, min(96, 93 - abs(s1 - s2) // 2))
+        # MindMirror & fallback cognitive pairing
+        s1 = _safe_int(h_m.get("score"), 78)
+        s2 = _safe_int(g_m.get("score"), 74)
+        g1 = h_m.get("top_genius")
+        g2 = g_m.get("top_genius")
+        comp_bonus = 4 if (g1 and g2 and g1 != g2) else 0
+        score = max(70, min(97, 92 - abs(s1 - s2) // 2 + comp_bonus))
         comm = max(68, min(96, score + 1))
         stress_sync = max(64, min(94, score - 5))
-        longevity = max(70, min(95, round((score + comm + stress_sync) / 3)))
-        dynamic_label = "High-Velocity Cognitive Sync" if en else "Đồng Bộ Tư Duy Tốc Độ Cao"
+        longevity = max(70, min(96, round((score + comm + stress_sync) / 3)))
+        dynamic_label = (
+            ("Complementary Genius Pair" if en else "Cặp Thiên Tài Bù Trừ Mắt Xích")
+            if comp_bonus > 0
+            else ("High-Velocity Cognitive Sync" if en else "Đồng Bộ Tư Duy Tốc Độ Cao")
+        )
         strength = (
             f"{host_name} & {guest_name} share strong cognitive cadence ({score}% sync) and align on priorities without lengthy debate."
             if en
             else f"{host_name} & {guest_name} có nhịp tư duy đồng bộ cao ({score}%) và chốt ưu tiên rất nhanh không cần tranh luận dài."
         )
         conflict = (
-            "Both carry unspoken expectations on pacing and personal boundaries. Naming 1 clear rule on money & time prevents 80% of recurring friction."
+            "Both carry unspoken expectations on pacing and shipping criteria. Naming 1 clear rule on ownership & deadlines prevents 80% of recurring friction."
             if en
-            else "Cả hai đều có tiêu chuẩn ngầm riêng về nhịp độ và không gian cá nhân nhưng ít nói ra sớm. Thống nhất 1 nguyên tắc rõ về thời gian & tài chính sẽ tránh 80% tranh cãi."
+            else "Cả hai đều có tiêu chuẩn ngầm riêng về tốc độ thử nghiệm và mức độ hoàn hảo. Thống nhất 1 nguyên tắc rõ về đầu việc & hạn chốt sẽ tránh 80% tranh cãi."
         )
         ritual = (
             "Write shared decisions in 3 bullet lines so zero hidden expectations pile up."
@@ -631,13 +733,13 @@ def compute_synthesis_blueprint(latest_by_app: dict[str, dict[str, Any]], lang: 
     ma = latest_by_app.get("mindage", {}).get("result", {}).get("metrics", {})
 
     # Polarity pillar reflects Clarity & Adaptability so high-Intuition profiles are never penalized
-    pol_mp = int(pol.get("mp", 50))
-    pol_fp = int(pol.get("fp", 50))
-    pol_adapt = int(pol.get("adapt", 70))
+    pol_mp = _safe_int(pol.get("mp"), 50)
+    pol_fp = _safe_int(pol.get("fp"), 50)
+    pol_adapt = _safe_int(pol.get("adapt"), 70)
     pol_score = round(max(pol_mp, pol_fp) * 0.55 + pol_adapt * 0.45) if "polarity" in latest_by_app else 0
-    genius_score = int(mm.get("score", 0)) if "mindmirror" in latest_by_app else 0
-    presence_score = int(fg.get("score", 0)) if "firstglance" in latest_by_app else 0
-    composure_score = int(ma.get("score", 0)) if "mindage" in latest_by_app else 0
+    genius_score = _safe_int(mm.get("score"), 0) if "mindmirror" in latest_by_app else 0
+    presence_score = _safe_int(fg.get("score"), 0) if "firstglance" in latest_by_app else 0
+    composure_score = _safe_int(ma.get("score"), 0) if "mindage" in latest_by_app else 0
 
     completed_scores = [s for s in (pol_score, genius_score, presence_score, composure_score) if s > 0]
     overall_index = round(sum(completed_scores) / len(completed_scores)) if completed_scores else 0
@@ -666,10 +768,24 @@ def compute_synthesis_blueprint(latest_by_app: dict[str, dict[str, Any]], lang: 
             "next_recommended": "polarity",
         }
 
-    # Determine unified cross-app archetype using real completed signals
+    # Determine unified cross-app archetype using all 4 completed lenses without hiding Intuition
     top_g = mm.get("top_genius", "")
     ma_style = ma.get("style", "")
-    if ("polarity" in latest_by_app and pol_mp >= 62) or top_g in ("einstein", "tesla"):
+    fg_warm = _safe_int(fg.get("warm"), 0)
+    fg_auth = _safe_int(fg.get("auth"), 0)
+    if "polarity" in latest_by_app and pol_fp >= 62 and top_g not in ("einstein", "tesla"):
+        archetype = "The Magnetic Empath" if en else "Người Dẫn Sóng Cảm Xúc"
+        superpower = (
+            "Your emotional accuracy and warmth open doors faster than hard credentials ever can."
+            if en
+            else "Độ nhạy cảm xúc và thần thái gần gũi giúp bạn mở khoá niềm tin nhanh hơn bất kỳ lý lịch nào."
+        )
+        blindspot = (
+            "Absorbing others' urgency as your own obligation — leaking focus on your #1 goal."
+            if en
+            else "Dễ ôm nỗi lo của người xung quanh thành trách nhiệm của mình, làm phân tán mũi nhọn mục tiêu chính."
+        )
+    elif ("polarity" in latest_by_app and pol_mp >= 62) or top_g in ("einstein", "tesla") or ("firstglance" in latest_by_app and count == 1 and fg_auth > fg_warm + 4):
         archetype = "The Precision Visionary" if en else "Kiến Trúc Sư Tầm Nhìn"
         superpower = (
             "You see clean structure inside noise and naturally project quiet conviction."
@@ -681,7 +797,7 @@ def compute_synthesis_blueprint(latest_by_app: dict[str, dict[str, Any]], lang: 
             if en
             else "Xu hướng tự hoàn thiện mọi thứ một mình quá lâu trước khi mở lòng chia sẻ với đồng đội hoặc người thương."
         )
-    elif ("polarity" in latest_by_app and pol_fp >= 62) or ma_style == "anxious":
+    elif ("polarity" in latest_by_app and pol_fp >= 62) or ma_style == "anxious" or ("firstglance" in latest_by_app and count == 1 and fg_warm >= fg_auth):
         archetype = "The Magnetic Empath" if en else "Người Dẫn Sóng Cảm Xúc"
         superpower = (
             "Your emotional accuracy and warmth open doors faster than hard credentials ever can."
@@ -692,6 +808,18 @@ def compute_synthesis_blueprint(latest_by_app: dict[str, dict[str, Any]], lang: 
             "Absorbing others' urgency as your own obligation — leaking focus on your #1 goal."
             if en
             else "Dễ ôm nỗi lo của người xung quanh thành trách nhiệm của mình, làm phân tán mũi nhọn mục tiêu chính."
+        )
+    elif top_g == "davinci":
+        archetype = "The Aesthetic Systems Maker" if en else "Kiến Trúc Sư Thẩm Mỹ"
+        superpower = (
+            "You fuse visual taste, human psychology, and structured engineering into memorable craft."
+            if en
+            else "Bạn ghép gu thẩm mỹ tinh tế với tâm lý người dùng và hệ thống mạch lạc tạo nên sản phẩm khác biệt."
+        )
+        blindspot = (
+            "Delaying the final 10% launch while chasing invisible polish details."
+            if en
+            else "Dễ chững lại ở 10% cuối cùng trước ngày ra mắt vì mải trau chuốt chi tiết nhỏ."
         )
     elif top_g == "edison":
         archetype = "The Relentless Builder" if en else "Người Kiến Tạo Thực Chiến"
@@ -770,30 +898,30 @@ def compute_assessment_diff(older: dict[str, Any], newer: dict[str, Any], lang: 
     pairs: list[tuple[str, str, int, int, str]] = []
     if app_key == "polarity":
         pairs = [
-            ("mp", "Structure" if en else "Cấu trúc", int(om.get("mp", 50)), int(nm.get("mp", 50)), "%"),
-            ("fp", "Intuition" if en else "Trực giác", int(om.get("fp", 50)), int(nm.get("fp", 50)), "%"),
-            ("ap", "Drive" if en else "Chủ động", int(om.get("ap", 50)), int(nm.get("ap", 50)), "%"),
-            ("adapt", "Balance" if en else "Linh hoạt", int(om.get("adapt", 50)), int(nm.get("adapt", 50)), "%"),
+            ("mp", "Structure" if en else "Cấu trúc", _safe_int(om.get("mp"), 50), _safe_int(nm.get("mp"), 50), "%"),
+            ("fp", "Intuition" if en else "Trực giác", _safe_int(om.get("fp"), 50), _safe_int(nm.get("fp"), 50), "%"),
+            ("ap", "Drive" if en else "Chủ động", _safe_int(om.get("ap"), 50), _safe_int(nm.get("ap"), 50), "%"),
+            ("adapt", "Balance" if en else "Linh hoạt", _safe_int(om.get("adapt"), 50), _safe_int(nm.get("adapt"), 50), "%"),
         ]
     elif app_key == "mindmirror":
         og = om.get("geniuses", {})
         ng = nm.get("geniuses", {})
         for gk, glabel in (("einstein", "Einstein"), ("edison", "Edison"), ("davinci", "Da Vinci"), ("tesla", "Tesla")):
-            pairs.append((gk, glabel, int(og.get(gk, {}).get("pct", 50)), int(ng.get(gk, {}).get("pct", 50)), "%"))
+            pairs.append((gk, glabel, _safe_int(og.get(gk, {}).get("pct"), 50), _safe_int(ng.get(gk, {}).get("pct"), 50), "%"))
     elif app_key == "firstglance":
         pairs = [
-            ("score", "Overall" if en else "Tổng điểm", int(om.get("score", 70)), int(nm.get("score", 70)), "pt"),
-            ("trust", "Trust" if en else "Tin cậy", int(om.get("trust", 70)), int(nm.get("trust", 70)), "pt"),
-            ("auth", "Authority" if en else "Quyền lực", int(om.get("auth", 70)), int(nm.get("auth", 70)), "pt"),
-            ("warm", "Warmth" if en else "Thiện cảm", int(om.get("warm", 70)), int(nm.get("warm", 70)), "pt"),
-            ("light", "Lighting" if en else "Ánh sáng", int(om.get("light", 70)), int(nm.get("light", 70)), "%"),
+            ("score", "Overall" if en else "Tổng điểm", _safe_int(om.get("score"), 70), _safe_int(nm.get("score"), 70), "pt"),
+            ("trust", "Trust" if en else "Tin cậy", _safe_int(om.get("trust"), 70), _safe_int(nm.get("trust"), 70), "pt"),
+            ("auth", "Authority" if en else "Quyền lực", _safe_int(om.get("auth"), 70), _safe_int(nm.get("auth"), 70), "pt"),
+            ("warm", "Warmth" if en else "Thiện cảm", _safe_int(om.get("warm"), 70), _safe_int(nm.get("warm"), 70), "pt"),
+            ("light", "Lighting" if en else "Ánh sáng", _safe_int(om.get("light"), 70), _safe_int(nm.get("light"), 70), "%"),
         ]
     else:
         pairs = [
-            ("mental", "Emotional Age" if en else "Tuổi cảm xúc", int(om.get("mental", 26)), int(nm.get("mental", 26)), ""),
-            ("fin_age", "Financial Age" if en else "Tuổi tài chính", int(om.get("fin_age", 26)), int(nm.get("fin_age", 26)), ""),
-            ("soc_age", "Social Age" if en else "Tuổi giao tiếp", int(om.get("soc_age", 26)), int(nm.get("soc_age", 26)), ""),
-            ("score", "Composure" if en else "Độ điềm tĩnh", int(om.get("score", 70)), int(nm.get("score", 70)), "%"),
+            ("mental", "Emotional Age" if en else "Tuổi cảm xúc", _safe_int(om.get("mental"), 26), _safe_int(nm.get("mental"), 26), ""),
+            ("fin_age", "Financial Age" if en else "Tuổi tài chính", _safe_int(om.get("fin_age"), 26), _safe_int(nm.get("fin_age"), 26), ""),
+            ("soc_age", "Social Age" if en else "Tuổi giao tiếp", _safe_int(om.get("soc_age"), 26), _safe_int(nm.get("soc_age"), 26), ""),
+            ("score", "Composure" if en else "Độ điềm tĩnh", _safe_int(om.get("score"), 70), _safe_int(nm.get("score"), 70), "%"),
         ]
 
     deltas = [
@@ -925,8 +1053,13 @@ def answer_custom_question_fallback(
 def compute_daily_insight(mood_key: str, latest_by_app: dict[str, dict[str, Any]], lang: str = "vi") -> dict[str, Any]:
     en = lang == "en"
     has_profile = len(latest_by_app) > 0
-    pol_title = latest_by_app.get("polarity", {}).get("result", {}).get("title", "")
-    suffix = f" ({pol_title})" if pol_title else ""
+    lead_title = ""
+    for ak in ("polarity", "mindmirror", "firstglance", "mindage"):
+        cand = latest_by_app.get(ak, {}).get("result", {}).get("title", "")
+        if cand:
+            lead_title = cand
+            break
+    suffix = f" ({lead_title})" if lead_title else ""
 
     catalog = {
         "focused": {

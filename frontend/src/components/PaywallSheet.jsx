@@ -259,10 +259,12 @@ export function PaywallSheet({
                   {order.gateway === "payos" ? "VietQR · Sandbox" : "Stripe · Sandbox"}
                 </span>
               </div>
-              <strong className="t-h3">{order.label}</strong>
-              <strong className="t-score-lg num ink-accent">
-                {order.currency === "VND" ? fmtVnd(order.amount_int) : fmtUsd(order.amount_int)}
-              </strong>
+              <div className="stack-xs">
+                <strong className="t-h3">{order.label}</strong>
+                <strong className="t-score-lg num ink-accent">
+                  {order.currency === "VND" ? fmtVnd(order.amount_int) : fmtUsd(order.amount_int)}
+                </strong>
+              </div>
 
               {order.gateway === "payos" ? (
                 <SandboxQrSvg payload={order.qr_payload || order.order_id} />

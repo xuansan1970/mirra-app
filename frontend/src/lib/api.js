@@ -10,24 +10,31 @@ export function getTransportMode() {
   return transportMode;
 }
 
+function makeRandomToken() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return "dev_" + crypto.randomUUID().replace(/-/g, "");
+  }
+  return "dev_" + Math.random().toString(36).slice(2) + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
 export function getDeviceToken() {
   let tok = localStorage.getItem(TOKEN_KEY);
-  if (!tok) {
-    tok = "dev_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  if (!tok || tok.length < 12) {
+    tok = makeRandomToken();
     localStorage.setItem(TOKEN_KEY, tok);
   }
   return tok;
 }
 
 export function resetDeviceSession() {
-  const fresh = "dev_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const fresh = makeRandomToken();
   localStorage.setItem(TOKEN_KEY, fresh);
   localStorage.removeItem("mirra_edge_state_v3");
   sessionStorage.removeItem("mirra_quiz_draft_v3");
   return fresh;
 }
 
-async function reqWithRetry(path, options = {}, retries = 2) {
+async function reqWithRetry(path, options = {}, retries = 3) {
   const headers = {
     "Content-Type": "application/json",
     "X-Device-Token": getDeviceToken(),
@@ -49,6 +56,7 @@ async function reqWithRetry(path, options = {}, retries = 2) {
       if (!isJson && (resp.status === 404 || resp.status === 405)) {
         const edgeErr = new Error("EDGE_FALLBACK");
         edgeErr.isEdgeFallback = true;
+        edgeErr.permanentStatic = true;
         throw edgeErr;
       }
 
@@ -73,14 +81,17 @@ async function reqWithRetry(path, options = {}, retries = 2) {
 }
 
 async function runSmart(serverCall, edgeCall) {
-  if (transportMode === "edge") {
+  if (STATIC_HOST || transportMode === "edge") {
     return edgeCall();
   }
   try {
     return await serverCall();
   } catch (err) {
     if (err?.isEdgeFallback) {
-      transportMode = "edge";
+      // Only lock permanently into Edge mode when running on static hosting without API endpoints
+      if (err.permanentStatic) {
+        transportMode = "edge";
+      }
       return edgeCall();
     }
     throw err;

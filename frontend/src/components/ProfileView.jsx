@@ -186,6 +186,9 @@ export function ProfileView({
   };
 
   const transport = getTransportMode();
+  const proSpec = pricing.pro_unlimited || { vnd: 119000, usd_cents: 499 };
+  const proPriceText = en ? fmtUsd(proSpec.usd_cents) : fmtVnd(proSpec.vnd);
+  const quotaCtaLabel = typeof t.quotaCta === "function" ? t.quotaCta(proPriceText) : t.quotaCta;
 
   return (
     <div className="stack-lg">
@@ -234,7 +237,7 @@ export function ProfileView({
                 onClick={() => onOpenPaywall("pro_unlimited", "pro_unlimited")}
               >
                 <SparkIcon />
-                {t.quotaCta}
+                {quotaCtaLabel}
               </button>
             )}
           </div>

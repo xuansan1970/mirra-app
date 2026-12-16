@@ -1,0 +1,10 @@
+.venv/
+frontend/node_modules/
+frontend/dist/
+data/
+.env
+.git/
+__pycache__/
+*.pyc
+tests/
+.DS_Store

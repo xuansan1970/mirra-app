@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "./lib/api";
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { api, resetDeviceSession } from "./lib/api";
 import { APPS, UI } from "./data/appsData";
-import { analyzeElementPixels, downloadStoryPng } from "./lib/storyExport";
+import { buildAppUrl, copyText } from "./lib/clipboard";
+import { analyzeElementPixels, downloadEnhancedPortrait, downloadStoryPng } from "./lib/storyExport";
 import {
   GlassActionButton,
   GlassButton,
@@ -13,10 +14,8 @@ import {
   GlassSlideToConfirm,
   GlassTabs
 } from "@/components/liquid-glass";
-import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { GlassToaster, toast } from "@/components/liquid-glass/glass-toast";
 import { RangeSlider } from "@/components/liquid-glass/controls/RangeSlider";
-import { Switch } from "@/components/liquid-glass/controls/Switch";
 import {
   AlertIcon,
   BrandIcon,
@@ -25,19 +24,48 @@ import {
   CloseIcon,
   CopyIcon,
   DownloadIcon,
+  ImageIcon,
+  LinkIcon,
   LockIcon,
   MoonIcon,
+  NoteIcon,
+  PrintIcon,
+  SendIcon,
   ShareIcon,
   SunIcon,
   UploadIcon
 } from "./components/Icons";
+import { runThemeSweep } from "./components/GlassPrimitives";
 import { BellCurveChart, MindAgeBars, QuadrantChart } from "./components/Visuals";
 import { FirstGlanceHUD, ScanCeremony } from "./components/KineticArtwork";
 import { AmbientAurora } from "./components/LiquidBackdrop";
-import { PaywallSheet } from "./components/PaywallSheet";
-import { PairView } from "./components/PairView";
 
+const SynthesisView = lazy(() => import("./components/SynthesisView").then((m) => ({ default: m.SynthesisView })));
+const PairView = lazy(() => import("./components/PairView").then((m) => ({ default: m.PairView })));
+const ProfileView = lazy(() => import("./components/ProfileView").then((m) => ({ default: m.ProfileView })));
+const PaywallSheet = lazy(() => import("./components/PaywallSheet").then((m) => ({ default: m.PaywallSheet })));
+const ShareModal = lazy(() => import("./components/ShareModal").then((m) => ({ default: m.ShareModal })));
+
+const DRAFT_KEY = "mirra_quiz_draft_v3";
 const APP_ORDER = ["polarity", "mindmirror", "firstglance", "mindage"];
+
+function fmtSpecPrice(spec, en, fallback) {
+  if (!spec) return fallback;
+  return en
+    ? `$${(Number(spec.usd_cents || 0) / 100).toFixed(2)}`
+    : `${Math.round(Number(spec.vnd || 0)).toLocaleString("vi-VN")} ₫`;
+}
+
+function loadSavedDraft() {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    return d?.appKey && APPS[d.appKey] ? d : null;
+  } catch {
+    return null;
+  }
+}
 
 const HERO_SHOWCASE = {
   polarity: {
@@ -53,16 +81,16 @@ const HERO_SHOWCASE = {
     cardSubEn: "Hidden drive revealed under pressure",
     vi: {
       pre: "Bên trong bạn thiên ",
-      em: "Nam tính",
-      post: " hay Nữ tính?",
-      lead: "6 tình huống đời thực đo bản năng gốc — và chỉ ra khoảnh khắc áp lực làm đảo chiều con người bạn.",
+      em: "Cấu trúc",
+      post: " hay Trực giác?",
+      lead: "6 tình huống thực tế đo độ lệch giữa quyết đoán và thấu cảm lúc bình thường lẫn khi gặp áp lực.",
       cta: "Bắt đầu đo Polarity"
     },
     en: {
-      pre: "Is your core drive ",
-      em: "Masculine",
-      post: " or Feminine?",
-      lead: "6 real-life scenarios mapping your baseline instinct — and the exact moment stress flips it.",
+      pre: "Are you led by ",
+      em: "Structure",
+      post: " or Intuition?",
+      lead: "6 real-life scenarios mapping your baseline instinct — and how stress flips it.",
       cta: "Start Polarity"
     }
   },
@@ -123,24 +151,24 @@ const HERO_SHOWCASE = {
     watermark: "34",
     previewNum: 34,
     previewSuffix: "",
-    metaVi: "3 Mốc tuổi thật",
-    metaEn: "3-Age gap",
-    cardTagVi: "Sinh học · Cảm xúc · Tài chính",
-    cardTagEn: "Biological · Emotional · Financial",
+    metaVi: "4 Mốc tuổi thật",
+    metaEn: "4-Age gap",
+    cardTagVi: "Sinh học · Cảm xúc · Tài chính · Giao tiếp",
+    cardTagEn: "Bio · Emotional · Financial · Social",
     cardSubVi: "Lý giải vì sao bạn hay lệch nhịp với người cùng tuổi",
     cardSubEn: "Explains why same-age peers feel out of sync",
     vi: {
       pre: "Tuổi tâm hồn bạn đang ",
       em: "già",
       post: " hay trẻ hơn giấy tờ?",
-      lead: "Đối chiếu tuổi Sinh học, Cảm xúc và Tài chính để lộ diện điểm mù lặp lại trong tình cảm & tiền bạc.",
+      lead: "Đối chiếu 4 mốc tuổi Sinh học, Cảm xúc, Tài chính và Giao tiếp để lộ diện điểm mù lặp lại.",
       cta: "Đo tuổi MindAge"
     },
     en: {
       pre: "Is your mental age ",
       em: "older",
       post: " or younger than your ID?",
-      lead: "Compare Biological, Emotional & Financial maturity to uncover your repeating blindspot.",
+      lead: "Compare 4 real maturity ages to uncover your repeating blindspot.",
       cta: "Start MindAge"
     }
   }
@@ -252,6 +280,10 @@ export default function App() {
   const [pricing, setPricing] = useState({});
   const [capabilities, setCapabilities] = useState({});
   const [history, setHistory] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [synthesis, setSynthesis] = useState(null);
+  const [daily, setDaily] = useState({ today: null, streak: 0, longest_streak: 0, total_checkins: 0, recent: [] });
+  const [pairs, setPairs] = useState({ invites: [], matches: [] });
   const [bootError, setBootError] = useState("");
 
   // showcase | setup | quiz | ceremony | result | quota
@@ -262,9 +294,11 @@ export default function App() {
   const [microFlash, setMicroFlash] = useState("");
   const [realAge, setRealAge] = useState(26);
   const [timerMs, setTimerMs] = useState(0);
+  const [draft, setDraft] = useState(() => loadSavedDraft());
   const qStartRef = useRef(Date.now());
   const timingsRef = useRef([]);
   const queuedPayloadRef = useRef(null);
+  const darkBtnRef = useRef(null);
 
   const [liveMp, setLiveMp] = useState(54);
   const [liveMentalAge, setLiveMentalAge] = useState(26);
@@ -281,16 +315,17 @@ export default function App() {
   const [stressed, setStressed] = useState(false);
   const [selectedGenius, setSelectedGenius] = useState("");
   const [copiedId, setCopiedId] = useState("");
+  const [noteInput, setNoteInput] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+  const [coachInput, setCoachInput] = useState("");
+  const [askingCoach, setAskingCoach] = useState(false);
+  const [shareData, setShareData] = useState(null);
 
   const [paywall, setPaywall] = useState({ open: false, productKey: "polarity_main", scopeKey: "polarity_main" });
 
   const [initialPairCode, setInitialPairCode] = useState("");
-  const [initialPairToken, setInitialPairToken] = useState("");
   const [pairPendingId, setPairPendingId] = useState("");
   const [pairRefresh, setPairRefresh] = useState(0);
-
-  const [emailInput, setEmailInput] = useState("");
-  const [nameInput, setNameInput] = useState("");
 
   const t = UI[lang];
   const en = lang === "en";
@@ -315,8 +350,15 @@ export default function App() {
       setPricing(data.pricing || {});
       setCapabilities(data.capabilities || {});
       setHistory(data.history || []);
-      setEmailInput(data.user?.email || "");
-      setNameInput(data.user?.display_name || "");
+      setOrders(data.orders || []);
+      setSynthesis(data.synthesis || null);
+      setDaily(data.daily || { today: null, streak: 0, longest_streak: 0, total_checkins: 0, recent: [] });
+      setPairs(data.pairs || { invites: [], matches: [] });
+      setAssessment((cur) => {
+        if (!cur) return null;
+        const updated = (data.history || []).find((h) => h.id === cur.id);
+        return updated || cur;
+      });
       setBootError("");
     } catch (e) {
       setBootError(e.message || "Could not reach MIRRA server.");
@@ -325,15 +367,54 @@ export default function App() {
 
   useEffect(() => {
     loadSession();
+  }, [loadSession]);
+
+  // Handle deep-link URL query parameters (?pair=, ?share=, ?paid=) strictly ONCE on boot
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const pairParam = params.get("pair");
-    const tokenParam = params.get("d");
+    const shareParam = params.get("share");
+    const paidParam = params.get("paid");
+    const orderParam = params.get("order");
+
     if (pairParam) {
       setInitialPairCode(pairParam.toUpperCase());
-      if (tokenParam) setInitialPairToken(tokenParam);
       setTab("match");
     }
-  }, [loadSession]);
+    if (shareParam) {
+      api
+        .getPublicShare(shareParam)
+        .then((res) => {
+          if (res?.share) setShareData(res.share);
+        })
+        .catch(() => {});
+    }
+    if (paidParam === "1" && orderParam) {
+      (async () => {
+        for (let attempt = 0; attempt < 5; attempt++) {
+          try {
+            const res = await api.getOrder(orderParam);
+            if (res?.order?.status === "paid") {
+              await loadSession();
+              toast.success(localStorage.getItem("mirra_lang") === "en" ? "Payment confirmed! Unlocked." : "Thanh toán thành công! Đã mở khoá.");
+              return;
+            }
+          } catch {
+            // retry polling webhook settlement
+          }
+          await new Promise((r) => setTimeout(r, 1200));
+        }
+        await loadSession();
+      })();
+    } else if (paidParam === "0") {
+      toast(localStorage.getItem("mirra_lang") === "en" ? "Checkout cancelled." : "Đã huỷ giao dịch thanh toán.");
+    }
+
+    if (pairParam || shareParam || paidParam) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -351,14 +432,22 @@ export default function App() {
     return () => clearInterval(id);
   }, [phase, activeApp, qIdx]);
 
+  function clearDraft() {
+    sessionStorage.removeItem(DRAFT_KEY);
+    setDraft(null);
+  }
+
   function startExperience(key = activeApp) {
     stopCamera();
+    clearDraft();
     setActiveApp(key);
     setQIdx(0);
     setAnswers([]);
     setPickedOptIdx(-1);
     setMicroFlash("");
     setAssessment(null);
+    setNoteInput("");
+    setCoachInput("");
     setCamError("");
     setPhotoPreview("");
     setLiveMp(54);
@@ -370,8 +459,25 @@ export default function App() {
     setTab("explore");
   }
 
+  function resumeDraft() {
+    if (!draft) return;
+    stopCamera();
+    setActiveApp(draft.appKey);
+    setQIdx(draft.qIdx || 0);
+    setAnswers(draft.answers || []);
+    timingsRef.current = draft.timings || [];
+    if (draft.realAge) setRealAge(draft.realAge);
+    setPickedOptIdx(-1);
+    setMicroFlash("");
+    qStartRef.current = Date.now();
+    setTimerMs(0);
+    setPhase("quiz");
+    setTab("explore");
+  }
+
   const submitAssessment = useCallback(async (payload) => {
     queuedPayloadRef.current = payload;
+    clearDraft();
     setPhase("ceremony");
     const minWait = new Promise((r) => setTimeout(r, 1700));
     try {
@@ -380,10 +486,13 @@ export default function App() {
         setPhase("quota");
         return;
       }
-      const { user: freshUser, assessment: asm } = resp.data;
+      const { user: freshUser, assessment: asm, synthesis: freshSyn } = resp.data;
       setUser(freshUser);
       setAssessment(asm);
+      setNoteInput(asm.note || "");
+      setCoachInput("");
       setHistory((prev) => [asm, ...prev.filter((x) => x.id !== asm.id)]);
+      if (freshSyn) setSynthesis(freshSyn);
       setStressed(false);
       setEnhanceBoost(0);
       setSelectedGenius(asm.result?.metrics?.top_genius || "");
@@ -394,6 +503,21 @@ export default function App() {
       toast(err.message || (en ? "Connection error. Please retry." : "Lỗi kết nối. Thử lại nhé."));
     }
   }, [en]);
+
+  const stepBackQuiz = useCallback(() => {
+    if (qIdx <= 0) return;
+    const prevIdx = qIdx - 1;
+    const nextAnswers = answers.slice(0, -1);
+    const nextTimings = timingsRef.current.slice(0, -1);
+    timingsRef.current = nextTimings;
+    setQIdx(prevIdx);
+    setAnswers(nextAnswers);
+    qStartRef.current = Date.now();
+    setTimerMs(0);
+    const saved = { appKey: activeApp, qIdx: prevIdx, answers: nextAnswers, timings: nextTimings, realAge };
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(saved));
+    setDraft(saved);
+  }, [qIdx, answers, activeApp, realAge]);
 
   const handlePickOption = useCallback((opt, idx) => {
     if (pickedOptIdx >= 0) return;
@@ -427,10 +551,14 @@ export default function App() {
     setTimeout(() => {
       setPickedOptIdx(-1);
       if (qIdx + 1 < qs.length) {
+        const nextIdx = qIdx + 1;
         setAnswers(nextAnswers);
-        setQIdx(qIdx + 1);
+        setQIdx(nextIdx);
         qStartRef.current = Date.now();
         setTimerMs(0);
+        const saved = { appKey: activeApp, qIdx: nextIdx, answers: nextAnswers, timings: nextTimings, realAge };
+        sessionStorage.setItem(DRAFT_KEY, JSON.stringify(saved));
+        setDraft(saved);
       } else {
         const avgMs = Math.round(nextTimings.reduce((a, b) => a + b, 0) / nextTimings.length);
         submitAssessment({
@@ -448,7 +576,12 @@ export default function App() {
     if (tab !== "explore" || phase !== "quiz") return;
     const onKey = (e) => {
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
-      const idx = ["1", "2", "3"].indexOf(e.key);
+      if (e.key === "ArrowLeft" && qIdx > 0) {
+        e.preventDefault();
+        stepBackQuiz();
+        return;
+      }
+      const idx = ["1", "2", "3", "4"].indexOf(e.key);
       if (idx >= 0) {
         const opt = APPS[activeApp][lang].qs[qIdx]?.opts[idx];
         if (opt) handlePickOption(opt, idx);
@@ -456,14 +589,25 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tab, phase, activeApp, lang, qIdx, handlePickOption]);
+  }, [tab, phase, activeApp, lang, qIdx, handlePickOption, stepBackQuiz]);
 
   function handleFileChange(e) {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast(en ? "Photo must be under 10 MB." : "Ảnh phải nhỏ hơn 10 MB.");
+      e.target.value = "";
+      return;
+    }
     const reader = new FileReader();
+    reader.onerror = () => {
+      toast(en ? "Could not read photo file." : "Không thể đọc file ảnh này.");
+    };
     reader.onload = () => {
       const img = new Image();
+      img.onerror = () => {
+        toast(en ? "Unsupported or corrupted image." : "Định dạng ảnh không hợp lệ hoặc bị lỗi.");
+      };
       img.onload = () => {
         const { previewDataUrl, metrics } = analyzeElementPixels(img, file.name.slice(0, 18));
         setPhotoPreview(previewDataUrl);
@@ -497,7 +641,10 @@ export default function App() {
   }
 
   function captureCamera() {
-    if (!videoRef.current) return;
+    if (!videoRef.current || !videoRef.current.videoWidth || !videoRef.current.videoHeight) {
+      toast(en ? "Camera is warming up — try again in 1 second." : "Camera đang khởi động, thử bấm chụp lại sau 1 giây.");
+      return;
+    }
     const { previewDataUrl, metrics } = analyzeElementPixels(videoRef.current, en ? "Live Camera" : "Camera trực tiếp");
     stopCamera();
     setPhotoPreview(previewDataUrl);
@@ -510,7 +657,14 @@ export default function App() {
     submitAssessment({
       app_key: "firstglance",
       lang,
-      photo_metrics: { light: sample.light, contrast: sample.contrast, warmth: sample.warmth, symmetry: sample.symmetry, source: sample.name }
+      photo_metrics: {
+        light: sample.light,
+        contrast: sample.contrast,
+        warmth: sample.warmth,
+        symmetry: sample.symmetry,
+        sharpness: sample.sharpness,
+        source: sample.name
+      }
     });
   }
 
@@ -520,6 +674,7 @@ export default function App() {
 
   async function handleOrderUnlocked(res, scopeKey) {
     if (res.user) setUser(res.user);
+    if (res.orders) setOrders(res.orders);
     if (res.history) setHistory(res.history);
     toast.success(en ? "Unlocked! Full hidden report is open." : "Đã mở khoá 100% phần ẩn.");
 
@@ -536,20 +691,27 @@ export default function App() {
       }
     }
     if (tab === "match") setPairRefresh((n) => n + 1);
+    loadSession();
   }
 
-  function copySummary(asm) {
+  async function copySummary(asm) {
     const r = asm.result;
     const text = `MIRRA · ${APPS[asm.app_key]?.name || asm.app_key}\n${r.hero_num} (${r.hero_sub})\n${r.title}\n${r.half_free}`;
-    navigator.clipboard?.writeText(text).catch(() => {});
-    setCopiedId(asm.id);
-    toast.success(t.copied);
-    setTimeout(() => setCopiedId(""), 2000);
+    const ok = await copyText(text);
+    if (ok) {
+      setCopiedId(asm.id);
+      toast.success(t.copied);
+      setTimeout(() => setCopiedId(""), 2000);
+    } else {
+      toast(en ? "Copy failed." : "Không thể sao chép trên trình duyệt này.");
+    }
   }
 
   function openSavedAssessment(asm) {
     setActiveApp(asm.app_key);
     setAssessment(asm);
+    setNoteInput(asm.note || "");
+    setCoachInput("");
     setStressed(false);
     setEnhanceBoost(0);
     setSelectedGenius(asm.result?.metrics?.top_genius || "");
@@ -561,7 +723,14 @@ export default function App() {
     setHistory((prev) => prev.filter((item) => item.id !== asm.id));
     let cancelled = false;
     const commitTimer = setTimeout(() => {
-      if (!cancelled) api.deleteAssessment(asm.id).catch(() => {});
+      if (!cancelled) {
+        api
+          .deleteAssessment(asm.id)
+          .then((res) => {
+            if (res?.synthesis) setSynthesis(res.synthesis);
+          })
+          .catch(() => {});
+      }
     }, 5000);
     toast(en ? "Removed from history" : "Đã xoá khỏi lịch sử", {
       action: {
@@ -575,15 +744,53 @@ export default function App() {
     });
   }
 
-  async function handleSaveProfile() {
-    const res = await api.patchProfile({
-      email: emailInput.trim() || null,
-      display_name: nameInput.trim() || null,
-      lang
-    });
-    setUser(res.user);
-    await loadSession();
-    toast.success(en ? "Saved & purchases restored" : "Đã lưu & khôi phục gói đã mua");
+  async function handleSaveNote(e) {
+    e?.preventDefault?.();
+    if (!assessment?.id) return;
+    setSavingNote(true);
+    try {
+      const res = await api.saveNote(assessment.id, noteInput);
+      if (res?.assessment) {
+        setAssessment(res.assessment);
+        setHistory((prev) => prev.map((x) => (x.id === res.assessment.id ? res.assessment : x)));
+      }
+      toast.success(en ? "Note saved." : "Đã lưu ghi chú.");
+    } catch (err) {
+      toast(err.message || "Error");
+    } finally {
+      setSavingNote(false);
+    }
+  }
+
+  async function handleAskCoach(questionText) {
+    const q = (questionText ?? coachInput).trim();
+    if (!assessment?.id || q.length < 3) return;
+    setAskingCoach(true);
+    try {
+      const resp = await api.askFollowup(assessment.id, q, lang);
+      if (resp.status === 402) {
+        openPaywall(appDef.productKey, `asm:${assessment.id}`);
+        return;
+      }
+      if (resp.data?.assessment) {
+        setAssessment(resp.data.assessment);
+        setHistory((prev) => prev.map((x) => (x.id === resp.data.assessment.id ? resp.data.assessment : x)));
+      }
+      setCoachInput("");
+    } catch (err) {
+      toast(err.message || "Error");
+    } finally {
+      setAskingCoach(false);
+    }
+  }
+
+  function handleResetDevice() {
+    resetDeviceSession();
+    setAssessment(null);
+    setPhase("showcase");
+    setTab("explore");
+    loadSession();
+    toast.success(en ? "Started fresh session." : "Đã tạo phiên làm việc mới.");
   }
 
   const freeQuota = user?.free_quota ?? capabilities.free_quota ?? 2;
@@ -591,8 +798,17 @@ export default function App() {
   const remRuns = Math.max(0, freeQuota - usedRuns);
   const isPro = Boolean(user?.pro_unlimited);
 
+  const proPriceText = fmtSpecPrice(pricing.pro_unlimited, en, en ? "$4.99" : "119.000 ₫");
+  const singlePriceText = fmtSpecPrice(pricing[appDef.productKey], en, en ? appDef.priceEn : appDef.priceVi);
+  const addonPriceText = fmtSpecPrice(pricing.addon_question, en, en ? "$0.99" : "25.000 ₫");
+  const quotaCtaText = typeof t.quotaCta === "function" ? t.quotaCta(proPriceText) : t.quotaCta;
+
   const navOptions = [
     { value: "explore", label: t.navExplore },
+    {
+      value: "dna",
+      label: synthesis?.completed_count > 0 ? `${t.navDna} (${synthesis.completed_count}/4)` : t.navDna
+    },
     { value: "match", label: t.navMatch },
     { value: "profile", label: history.length > 0 ? `${t.navProfile} (${history.length})` : t.navProfile }
   ];
@@ -631,13 +847,15 @@ export default function App() {
             <GlassButton size="md" onClick={() => setLang((l) => (l === "vi" ? "en" : "vi"))}>
               {lang === "vi" ? "EN" : "VI"}
             </GlassButton>
-            <GlassButton
-              size="md"
-              className="w-10 !px-0"
-              aria-label={t.darkMode}
-              icon={dark ? <SunIcon /> : <MoonIcon />}
-              onClick={() => setDark((d) => !d)}
-            />
+            <div ref={darkBtnRef} className="inline-flex">
+              <GlassButton
+                size="md"
+                className="w-10 !px-0"
+                aria-label={t.darkMode}
+                icon={dark ? <SunIcon /> : <MoonIcon />}
+                onClick={() => runThemeSweep(darkBtnRef.current, !dark, setDark)}
+              />
+            </div>
           </div>
         </div>
       </header>
@@ -659,6 +877,22 @@ export default function App() {
         {/* TAB 1: EXPLORE */}
         {tab === "explore" && (
           <>
+            {phase === "showcase" && draft && (
+              <div className="card-soft row-between">
+                <span className="t-sm ink-strong">
+                  {t.draftResume(APPS[draft.appKey]?.name || draft.appKey, (draft.qIdx || 0) + 1, APPS[draft.appKey]?.[lang]?.qs?.length || 6)}
+                </span>
+                <div className="btn-row">
+                  <GlassButton size="sm" material="tinted" className="bg-[#0088FF] text-white" onClick={resumeDraft}>
+                    {t.draftResumeBtn}
+                  </GlassButton>
+                  <GlassButton size="sm" onClick={clearDraft}>
+                    {t.draftDiscard}
+                  </GlassButton>
+                </div>
+              </div>
+            )}
+
             {/* 1. SINGLE ICONIC SPATIAL HERO CANVAS (CALM, IMMERSIVE, ZERO CLUTTER) */}
             {phase === "showcase" && (
               <section className="hero-canvas">
@@ -964,12 +1198,7 @@ export default function App() {
                         <button
                           type="button"
                           className="font-semibold hover:text-[var(--i-label)]"
-                          onClick={() => {
-                            setQIdx(qIdx - 1);
-                            setAnswers((prev) => prev.slice(0, -1));
-                            timingsRef.current = timingsRef.current.slice(0, -1);
-                            qStartRef.current = Date.now();
-                          }}
+                          onClick={stepBackQuiz}
                         >
                           ← {t.back}
                         </button>
@@ -1026,7 +1255,7 @@ export default function App() {
                         resetAfter={1800}
                         onConfirm={() => openPaywall("pro_unlimited", "pro_unlimited")}
                       >
-                        {t.quotaCta}
+                        {quotaCtaText}
                       </GlassSlideToConfirm>
                     </div>
                     <div className="flex items-center gap-4 text-xs">
@@ -1052,13 +1281,17 @@ export default function App() {
 
             {/* 6. MUSEUM-GRADE RESULT REVEAL (CALM, SPACIOUS, IRRESISTIBLE SEALED ENVELOPE) */}
             {phase === "result" && assessment && (() => {
-              const hero = parseHeroParts(assessment.result.hero_num);
-              const auroraKey = assessment.app_key === "polarity" && stressed ? "polarityStress" : assessment.app_key;
+              const isPolStressed = assessment.app_key === "polarity" && stressed;
+              const dispHeroNum = isPolStressed
+                ? `${assessment.result.metrics?.fp ?? 49}% / ${assessment.result.metrics?.mp ?? 51}%`
+                : assessment.result.hero_num;
+              const hero = parseHeroParts(dispHeroNum);
+              const auroraKey = isPolStressed ? "polarityStress" : assessment.app_key;
 
               return (
                 <div className="studio-narrow">
                   {/* Top Quiet Breadcrumb */}
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center justify-between gap-3 no-print">
                     <GlassButton size="sm" onClick={() => setPhase("showcase")}>
                       ← {en ? "All Experiences" : "Trang chính"}
                     </GlassButton>
@@ -1074,7 +1307,9 @@ export default function App() {
                     <GlassCard live blur={3} className="relative z-10 p-7 sm:p-9 grid gap-5">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <span className="font-mono-num text-xs font-semibold uppercase tracking-wider opacity-65">
-                          {assessment.result.hero_sub}
+                          {isPolStressed
+                            ? (en ? "Stress Polarity Shift" : "Đảo cực khi áp lực")
+                            : assessment.result.hero_sub}
                         </span>
                         {assessment.app_key === "polarity" && (
                           <GlassTabs
@@ -1097,7 +1332,7 @@ export default function App() {
                             <span>{hero.rest}</span>
                           </>
                         ) : (
-                          assessment.result.hero_num
+                          dispHeroNum
                         )}
                       </div>
 
@@ -1105,7 +1340,9 @@ export default function App() {
                         {assessment.result.title}
                       </h1>
                       <p className="text-[16px] leading-relaxed opacity-80 max-w-[580px]">
-                        {assessment.result.half_free}
+                        {isPolStressed && assessment.result.stress_note
+                          ? assessment.result.stress_note
+                          : assessment.result.half_free}
                       </p>
 
                       {assessment.app_key === "firstglance" && (
@@ -1116,17 +1353,31 @@ export default function App() {
                             photoPreview={photoPreview}
                             compact
                           />
-                          <RangeSlider
-                            label={en ? "Preview +14pt lighting fix" : "Kéo thử ánh sáng (+14 điểm)"}
-                            value={enhanceBoost}
-                            min={0}
-                            max={100}
-                            step={1}
-                            size="md"
-                            color="#0088FF"
-                            theme={dark ? "dark" : "light"}
-                            onChange={setEnhanceBoost}
-                          />
+                          <div className="grid gap-3">
+                            <RangeSlider
+                              label={en ? "Preview +14pt lighting fix" : "Kéo thử ánh sáng (+14 điểm)"}
+                              value={enhanceBoost}
+                              min={0}
+                              max={100}
+                              step={1}
+                              size="md"
+                              color="#0088FF"
+                              theme={dark ? "dark" : "light"}
+                              onChange={setEnhanceBoost}
+                            />
+                            {photoPreview && enhanceBoost > 0 && (
+                              <GlassButton
+                                size="sm"
+                                icon={<DownloadIcon />}
+                                onClick={() => {
+                                  downloadEnhancedPortrait(photoPreview, enhanceBoost);
+                                  toast.success(en ? "Saved enhanced photo." : "Đã tải ảnh đã chỉnh sáng.");
+                                }}
+                              >
+                                {en ? "Save Enhanced Photo" : "Tải ảnh chỉnh sáng"}
+                              </GlassButton>
+                            )}
+                          </div>
                         </div>
                       )}
 
@@ -1152,11 +1403,11 @@ export default function App() {
                         );
                       })()}
 
-                      <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+                      <div className="pt-2 flex flex-wrap items-center justify-between gap-3 no-print">
                         <GlassButtonGroup aria-label="Share" size="md">
                           <GlassButtonGroupItem
                             onClick={() => {
-                              downloadStoryPng(assessment.result, appDef.name, dark);
+                              downloadStoryPng(assessment.result, appDef.name, dark, "story");
                               toast.success(en ? "Saved 9:16 Story PNG" : "Đã tải ảnh Story 9:16");
                             }}
                           >
@@ -1164,28 +1415,55 @@ export default function App() {
                             <span>{t.saveStory}</span>
                           </GlassButtonGroupItem>
                           <GlassButtonGroupSeparator />
+                          <GlassButtonGroupItem
+                            onClick={() => {
+                              downloadStoryPng(assessment.result, appDef.name, dark, "square");
+                              toast.success(en ? "Saved 1:1 Card PNG" : "Đã tải ảnh 1:1");
+                            }}
+                          >
+                            <ImageIcon />
+                            <span>{t.saveSquare}</span>
+                          </GlassButtonGroupItem>
+                          <GlassButtonGroupSeparator />
+                          <GlassButtonGroupItem onClick={() => window.print()}>
+                            <PrintIcon />
+                            <span>{t.printPdf}</span>
+                          </GlassButtonGroupItem>
+                          <GlassButtonGroupSeparator />
                           <GlassButtonGroupItem onClick={() => copySummary(assessment)}>
                             {copiedId === assessment.id ? <CheckIcon /> : <CopyIcon />}
-                            <span>{copiedId === assessment.id ? t.copied : (en ? "Copy" : "Sao chép")}</span>
+                            <span>{copiedId === assessment.id ? t.copied : t.copyShort}</span>
                           </GlassButtonGroupItem>
                         </GlassButtonGroup>
 
-                        <GlassButton
-                          size="md"
-                          icon={<ShareIcon />}
-                          onClick={() => {
-                            setPairPendingId(assessment.id);
-                            setTab("match");
-                          }}
-                        >
-                          {t.invitePair}
-                        </GlassButton>
+                        <div className="flex flex-wrap gap-2">
+                          <GlassButton
+                            size="md"
+                            icon={<LinkIcon />}
+                            onClick={async () => {
+                              const ok = await copyText(buildAppUrl({ share: assessment.share_slug }));
+                              if (ok) toast.success(t.copied);
+                            }}
+                          >
+                            {t.copyShareLink}
+                          </GlassButton>
+                          <GlassButton
+                            size="md"
+                            icon={<ShareIcon />}
+                            onClick={() => {
+                              setPairPendingId(assessment.id);
+                              setTab("match");
+                            }}
+                          >
+                            {t.invitePair}
+                          </GlassButton>
+                        </div>
                       </div>
                     </GlassCard>
                   </section>
 
                   {/* ACT 2: QUIET METRIC STRIP */}
-                  <div className={`metric-strip ${(assessment.result.bento || []).length > 4 ? "metric-strip-6" : ""}`}>
+                  <div className={`metric-strip tone-${appDef.tone || "cobalt"} ${(assessment.result.bento || []).length > 4 ? "metric-strip-6" : ""}`}>
                     {(assessment.result.bento || []).map((b, i) => (
                       <div key={i} className="grid gap-1.5">
                         <span className="text-xs text-[var(--i-label2)]">{b.l}</span>
@@ -1199,7 +1477,7 @@ export default function App() {
 
                   {/* ACT 3: LUXURY SEALED ENVELOPE (CLEAN, QUIET, HIGH-CONVERSION) */}
                   {assessment.result.main_unlocked && assessment.result.deep_text ? (
-                    <section className="sealed-envelope">
+                    <section className={`sealed-envelope tone-${appDef.tone || "cobalt"}`}>
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono-num text-xs font-semibold uppercase tracking-wider text-[#34C759]">
                           {t.fullOpen}
@@ -1224,13 +1502,25 @@ export default function App() {
                       </div>
 
                       {assessment.app_key === "polarity" && (
-                        <QuadrantChart mp={assessment.result.metrics?.mp || 64} ap={assessment.result.metrics?.ap || 70} stressed={stressed} lang={lang} />
+                        <QuadrantChart
+                          mp={assessment.result.metrics?.mp || 64}
+                          ap={assessment.result.metrics?.ap || 70}
+                          stressed={stressed}
+                          stressNote={assessment.result.stress_note}
+                          lang={lang}
+                        />
                       )}
                       {assessment.app_key === "mindmirror" && (
                         <BellCurveChart score={assessment.result.metrics?.score || 84} label={`Top ${Math.max(2, 100 - (assessment.result.metrics?.score || 84))}%`} lang={lang} />
                       )}
                       {assessment.app_key === "mindage" && (
-                        <MindAgeBars bio={assessment.result.metrics?.bio || realAge} mental={assessment.result.metrics?.mental || 32} finAge={assessment.result.metrics?.fin_age || 30} lang={lang} />
+                        <MindAgeBars
+                          bio={assessment.result.metrics?.bio || realAge}
+                          mental={assessment.result.metrics?.mental || 32}
+                          finAge={assessment.result.metrics?.fin_age || 30}
+                          socAge={assessment.result.metrics?.soc_age}
+                          lang={lang}
+                        />
                       )}
                     </section>
                   ) : (
@@ -1259,7 +1549,7 @@ export default function App() {
                         ))}
                       </div>
 
-                      <div className="grid gap-3 pt-2">
+                      <div className="grid gap-3 pt-2 no-print">
                         <GlassSlideToConfirm
                           size="lg"
                           mirror
@@ -1270,8 +1560,8 @@ export default function App() {
                           onConfirm={() => openPaywall(appDef.productKey, `asm:${assessment.id}`)}
                         >
                           {en
-                            ? `Slide to unlock hidden 50% · ${appDef.priceEn}`
-                            : `Trượt để mở 50% ẩn · ${appDef.priceVi}`}
+                            ? `Slide to unlock hidden 50% · ${singlePriceText}`
+                            : `Trượt để mở 50% ẩn · ${singlePriceText}`}
                         </GlassSlideToConfirm>
 
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--i-label2)] px-1">
@@ -1283,7 +1573,7 @@ export default function App() {
                             className="font-semibold text-[#0088FF] underline underline-offset-4"
                             onClick={() => openPaywall(appDef.productKey, `asm:${assessment.id}`)}
                           >
-                            {t.unlockHalfBtn(en ? appDef.priceEn : appDef.priceVi)}
+                            {t.unlockHalfBtn(singlePriceText)}
                           </button>
                         </div>
                       </div>
@@ -1294,7 +1584,9 @@ export default function App() {
                   <section className="grid gap-4">
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-semibold">{t.moreQTitle}</span>
-                      <span className="font-mono-num text-xs text-[var(--i-label2)]">{t.moreQPrice}</span>
+                      <span className="font-mono-num text-xs text-[var(--i-label2)]">
+                        {typeof t.moreQPrice === "function" ? t.moreQPrice(addonPriceText) : t.moreQPrice}
+                      </span>
                     </div>
                     <div className="grid gap-4 md:grid-cols-2">
                       {(assessment.result.addons || []).map((ad) => (
@@ -1303,18 +1595,99 @@ export default function App() {
                           {ad.unlocked && ad.a ? (
                             <p className="text-sm leading-relaxed text-[var(--i-label2)]">{ad.a}</p>
                           ) : (
-                            <div className="pt-1 mt-auto">
+                            <div className="pt-1 mt-auto no-print">
                               <GlassButton
                                 size="sm"
                                 icon={<LockIcon />}
                                 onClick={() => openPaywall("addon_question", `asm:${assessment.id}:addon:${ad.index}`)}
                               >
-                                {t.revealAns}
+                                {typeof t.revealAns === "function" ? t.revealAns(addonPriceText) : t.revealAns}
                               </GlassButton>
                             </div>
                           )}
                         </div>
                       ))}
+                    </div>
+                  </section>
+
+                  {/* ACT 5: PERSONAL NOTE & MIRRA AI COACH Q&A */}
+                  <section className="grid gap-4 md:grid-cols-2 no-print">
+                    <form className="plain-panel !p-5 !gap-3" onSubmit={handleSaveNote}>
+                      <div className="row">
+                        <NoteIcon />
+                        <strong className="t-h3">{t.noteTitle}</strong>
+                      </div>
+                      <textarea
+                        className="input"
+                        maxLength={500}
+                        value={noteInput}
+                        onChange={(e) => setNoteInput(e.target.value)}
+                        placeholder={t.notePlaceholder}
+                      />
+                      <div className="row-between">
+                        <span className="t-xs num">{noteInput.length}/500</span>
+                        <GlassButton type="submit" size="sm" disabled={savingNote}>
+                          {savingNote ? "..." : t.saveNote}
+                        </GlassButton>
+                      </div>
+                    </form>
+
+                    <div className="plain-panel !p-5 !gap-3">
+                      <div className="row-between">
+                        <strong className="t-h3">{t.coachTitle}</strong>
+                        <span className={`badge ${assessment.result.main_unlocked ? "badge-green" : "badge-blue"}`}>
+                          {assessment.result.main_unlocked ? t.coachProTag : t.coachFreeTag}
+                        </span>
+                      </div>
+                      <p className="t-xs">{t.coachSub}</p>
+                      <div className="persona-chips">
+                        {(appCopy.coachPrompts || []).map((q, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            className="chip-btn !h-auto !py-1.5 text-left !whitespace-normal"
+                            disabled={askingCoach}
+                            onClick={() => handleAskCoach(q)}
+                          >
+                            {q}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="row">
+                        <input
+                          className="input grow-min0"
+                          maxLength={220}
+                          value={coachInput}
+                          onChange={(e) => setCoachInput(e.target.value)}
+                          placeholder={t.coachPlaceholder}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAskCoach();
+                            }
+                          }}
+                        />
+                        <GlassButton
+                          size="md"
+                          material="tinted"
+                          className="bg-[#0088FF] text-white"
+                          disabled={askingCoach || coachInput.trim().length < 3}
+                          icon={<SendIcon />}
+                          onClick={() => handleAskCoach()}
+                        >
+                          {askingCoach ? "..." : t.coachAskBtn}
+                        </GlassButton>
+                      </div>
+                      {(assessment.custom_qa || []).length > 0 && (
+                        <div className="stack-xs">
+                          {assessment.custom_qa.map((qa, idx) => (
+                            <div key={idx} className="plain-sub !p-3">
+                              <strong className="t-xs ink-strong">{qa.q}</strong>
+                              <p className="t-sm">{qa.a}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </section>
                 </div>
@@ -1323,169 +1696,70 @@ export default function App() {
           </>
         )}
 
-        {/* TAB 2: MATCH */}
-        {tab === "match" && (
+        {/* TAB 2: MIRRA DNA SYNTHESIS & DAILY CHECK-IN */}
+        {tab === "dna" && (
           <div className="studio-narrow">
-            <PairView
-              lang={lang}
-              history={history}
-              user={user}
-              initialCode={initialPairCode}
-              initialShareToken={initialPairToken}
-              pendingAssessmentId={pairPendingId}
-              onRequestUnlock={openPaywall}
-              onShowToast={(msg) => toast.success(msg)}
-              refreshSignal={pairRefresh}
-            />
+            <Suspense fallback={null}>
+              <SynthesisView
+                lang={lang}
+                dark={dark}
+                synthesis={synthesis}
+                daily={daily}
+                onDailyUpdated={setDaily}
+                onStartApp={startExperience}
+                onShowToast={(msg) => toast.success(msg)}
+              />
+            </Suspense>
           </div>
         )}
 
-        {/* TAB 3: PROFILE */}
+        {/* TAB 3: MATCH */}
+        {tab === "match" && (
+          <div className="studio-narrow">
+            <Suspense fallback={null}>
+              <PairView
+                lang={lang}
+                dark={dark}
+                history={history}
+                pairs={pairs}
+                pricing={pricing}
+                user={user}
+                initialCode={initialPairCode}
+                pendingAssessmentId={pairPendingId}
+                onRequestUnlock={openPaywall}
+                onShowToast={(msg) => toast.success(msg)}
+                onPairsChanged={loadSession}
+                refreshSignal={pairRefresh}
+              />
+            </Suspense>
+          </div>
+        )}
+
+        {/* TAB 4: PROFILE VAULT, RECOVERY KEY, RECEIPTS & COMPARE */}
         {tab === "profile" && (
           <div className="studio-narrow">
-            <div className="plain-panel">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-[22px] font-bold tracking-tight">{t.profileTitle}</h1>
-                {isPro ? (
-                  <span className="badge badge-green">
-                    <span className="dot" />
-                    {t.proBadgeFull || t.proBadge}
-                  </span>
-                ) : (
-                  <GlassButton
-                    size="sm"
-                    material="tinted"
-                    className="bg-[#0088FF] text-white"
-                    onClick={() => openPaywall("pro_unlimited", "pro_unlimited")}
-                  >
-                    {t.quotaCta}
-                  </GlassButton>
-                )}
-              </div>
-
-              {history.length === 0 ? (
-                <p className="text-sm text-[var(--i-label2)]">{t.emptyHistory}</p>
-              ) : (
-                <div className="grid gap-3 md:grid-cols-2">
-                  {history.map((item) => (
-                    <div key={item.id} className="plain-sub">
-                      <div className="flex items-center justify-between text-xs text-[var(--i-label2)]">
-                        <span className="font-semibold text-[var(--i-label)]">{APPS[item.app_key]?.name || item.app_key}</span>
-                        <span>{item.result.main_unlocked ? t.fullOpen : "50%"}</span>
-                      </div>
-                      <div className="flex items-baseline gap-2.5">
-                        <strong className="num text-[24px] font-bold text-[#0088FF]">{item.result.hero_num}</strong>
-                        <strong className="text-sm">{item.result.title}</strong>
-                      </div>
-                      <div className="flex flex-wrap gap-2 pt-2">
-                        <GlassButton
-                          size="sm"
-                          material="tinted"
-                          className="bg-[#0088FF] text-white"
-                          onClick={() => openSavedAssessment(item)}
-                        >
-                          {en ? "Open" : "Xem lại"}
-                        </GlassButton>
-                        <GlassButton
-                          size="sm"
-                          icon={<DownloadIcon />}
-                          onClick={() => downloadStoryPng(item.result, APPS[item.app_key]?.name || "MIRRA", dark)}
-                        >
-                          9:16
-                        </GlassButton>
-                        <GlassButton
-                          size="sm"
-                          material="tinted"
-                          className="bg-[#FF383C]/12 text-[#FF383C]"
-                          onClick={() => handleDeleteHistory(item)}
-                        >
-                          {t.delete}
-                        </GlassButton>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="grid gap-5 md:grid-cols-2">
-              <div className="plain-panel">
-                <h2 className="text-[16px] font-bold">{t.syncTitle}</h2>
-                <GlassInput
-                  size="md"
-                  value={nameInput}
-                  onValueChange={setNameInput}
-                  placeholder={t.namePlaceholder}
-                  clearLabel={en ? "Clear name" : "Xoá tên"}
-                />
-                <GlassInput
-                  size="md"
-                  type="email"
-                  value={emailInput}
-                  onValueChange={setEmailInput}
-                  placeholder={t.syncPlaceholder}
-                  clearLabel={en ? "Clear email" : "Xoá email"}
-                />
-                <GlassActionButton
-                  size="md"
-                  material="tinted"
-                  className="bg-[#111318] text-white dark:bg-white dark:text-[#0B101D]"
-                  pendingLabel={en ? "Saving..." : "Đang lưu..."}
-                  successLabel={en ? "Saved" : "Đã lưu"}
-                  resetAfter={1800}
-                  onAction={handleSaveProfile}
-                >
-                  {t.saveProfile}
-                </GlassActionButton>
-              </div>
-
-              <div className="plain-panel">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-sm font-semibold">{t.darkMode}</div>
-                    <div className="text-xs text-[var(--i-label2)]">#0B101D Deep Navy</div>
-                  </div>
-                  <Switch
-                    checked={dark}
-                    onChange={setDark}
-                    label=""
-                    size="md"
-                    color="#34C759"
-                    theme={dark ? "dark" : "light"}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-3 pt-4 border-t border-[var(--i-sep)]">
-                  <span className="text-sm font-semibold">{t.language}</span>
-                  <GlassTabs
-                    aria-label="Language"
-                    size="sm"
-                    value={lang}
-                    onValueChange={setLang}
-                    options={[
-                      { value: "vi", label: "VI" },
-                      { value: "en", label: "EN" }
-                    ]}
-                  />
-                </div>
-
-                {!capabilities.stripe_live && !capabilities.payos_live && (
-                  <div className="flex items-center justify-between gap-3 pt-4 border-t border-[var(--i-sep)]">
-                    <span className="text-xs text-[var(--i-label2)]">Sandbox Mode</span>
-                    <GlassButton
-                      size="sm"
-                      onClick={() => {
-                        localStorage.removeItem("mirra_edge_state_v1");
-                        localStorage.removeItem("mirra_device_token");
-                        window.location.reload();
-                      }}
-                    >
-                      {en ? "Reset Demo" : "Reset thử lại"}
-                    </GlassButton>
-                  </div>
-                )}
-              </div>
-            </div>
+            <Suspense fallback={null}>
+              <ProfileView
+                lang={lang}
+                dark={dark}
+                user={user}
+                history={history}
+                orders={orders}
+                pricing={pricing}
+                capabilities={capabilities}
+                isPro={isPro}
+                onToggleDark={() => runThemeSweep(darkBtnRef.current, !dark, setDark)}
+                onChangeLang={setLang}
+                onOpenPaywall={openPaywall}
+                onOpenAssessment={openSavedAssessment}
+                onDeleteHistory={handleDeleteHistory}
+                onCopySummary={copySummary}
+                copiedId={copiedId}
+                onReloadSession={loadSession}
+                onResetDevice={handleResetDevice}
+                onShowToast={(msg) => toast.success(msg)}
+              />
+            </Suspense>
           </div>
         )}
       </main>
@@ -1501,16 +1775,27 @@ export default function App() {
         />
       </nav>
 
-      <PaywallSheet
-        open={paywall.open}
-        onClose={() => setPaywall((p) => ({ ...p, open: false }))}
-        productKey={paywall.productKey}
-        scopeKey={paywall.scopeKey}
-        pricing={pricing}
-        capabilities={capabilities}
-        lang={lang}
-        onUnlocked={handleOrderUnlocked}
-      />
+      <Suspense fallback={null}>
+        <PaywallSheet
+          open={paywall.open}
+          onClose={() => setPaywall((p) => ({ ...p, open: false }))}
+          productKey={paywall.productKey}
+          scopeKey={paywall.scopeKey}
+          pricing={pricing}
+          capabilities={capabilities}
+          lang={lang}
+          onUnlocked={handleOrderUnlocked}
+        />
+        <ShareModal
+          shareData={shareData}
+          lang={lang}
+          onClose={() => setShareData(null)}
+          onTryApp={(appKey) => {
+            setShareData(null);
+            startExperience(appKey);
+          }}
+        />
+      </Suspense>
 
       <GlassToaster side="bottom" align="end" />
     </>

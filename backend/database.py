@@ -9,18 +9,36 @@ from .config import DB_PATH, FREE_QUOTA, PRICING, VN_TZ
 
 
 def now_vn() -> str:
-    return datetime.now(VN_TZ).strftime("%Y-%m-%d %H:%M:%S+07:00")
+    return datetime.now(VN_TZ).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3] + "+07:00"
 
 
 def today_vn() -> str:
     return datetime.now(VN_TZ).strftime("%Y-%m-%d")
 
 
+_SLUG_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
 def _gen_recovery_key() -> str:
-    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    p1 = "".join(secrets.choice(alphabet) for _ in range(4))
-    p2 = "".join(secrets.choice(alphabet) for _ in range(4))
+    p1 = "".join(secrets.choice(_SLUG_ALPHABET) for _ in range(4))
+    p2 = "".join(secrets.choice(_SLUG_ALPHABET) for _ in range(4))
     return f"MR-{p1}-{p2}"
+
+
+def _gen_unique_recovery_key(conn: sqlite3.Connection) -> str:
+    for _ in range(10):
+        key = _gen_recovery_key()
+        if not conn.execute("SELECT 1 FROM users WHERE recovery_key = ?", (key,)).fetchone():
+            return key
+    return f"MR-{secrets.token_hex(2).upper()}-{secrets.token_hex(2).upper()}"
+
+
+def _gen_unique_slug(conn: sqlite3.Connection) -> str:
+    for _ in range(10):
+        slug = "".join(secrets.choice(_SLUG_ALPHABET) for _ in range(8))
+        if not conn.execute("SELECT 1 FROM assessments WHERE share_slug = ?", (slug,)).fetchone():
+            return slug
+    return secrets.token_hex(4).upper()
 
 
 @contextmanager
@@ -161,10 +179,20 @@ def init_db() -> None:
         _ensure_column(conn, "assessments", "note", "TEXT DEFAULT ''")
         _ensure_column(conn, "assessments", "custom_qa_json", "TEXT DEFAULT '[]'")
 
-        # Backfill recovery_key for pre-v2 users
+        # Backfill recovery_key for pre-v2 users & deduplicate collisions before unique index
         missing_keys = conn.execute("SELECT id FROM users WHERE recovery_key IS NULL OR recovery_key = ''").fetchall()
         for r in missing_keys:
-            conn.execute("UPDATE users SET recovery_key = ? WHERE id = ?", (_gen_recovery_key(), r["id"]))
+            conn.execute("UPDATE users SET recovery_key = ? WHERE id = ?", (_gen_unique_recovery_key(conn), r["id"]))
+
+        seen_keys: set[str] = set()
+        all_keys = conn.execute("SELECT id, recovery_key FROM users WHERE recovery_key IS NOT NULL ORDER BY created_at ASC").fetchall()
+        for r in all_keys:
+            rk = str(r["recovery_key"]).upper()
+            if rk in seen_keys:
+                conn.execute("UPDATE users SET recovery_key = ? WHERE id = ?", (_gen_unique_recovery_key(conn), r["id"]))
+            else:
+                seen_keys.add(rk)
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_recovery_key ON users(recovery_key) WHERE recovery_key IS NOT NULL;")
 
         # Backfill legacy pair_invites with match_json into pair_matches if empty
         existing_pm = conn.execute("SELECT COUNT(*) AS c FROM pair_matches").fetchone()["c"]
@@ -203,13 +231,14 @@ def _safe_json_loads(raw: str | None, fallback: Any) -> Any:
 
 
 def get_or_create_user(device_token: str | None) -> dict[str, Any]:
-    token = (device_token or "").strip()[:120] or f"dev_{secrets.token_urlsafe(18)}"
+    raw_token = (device_token or "").strip()[:120]
+    token = raw_token if len(raw_token) >= 12 else f"dev_{secrets.token_urlsafe(18)}"
     ts = now_vn()
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM users WHERE device_token = ?", (token,)).fetchone()
         if not row:
             uid = f"usr_{secrets.token_hex(8)}"
-            rkey = _gen_recovery_key()
+            rkey = _gen_unique_recovery_key(conn)
             conn.execute(
                 """
                 INSERT INTO users (id, device_token, recovery_key, free_quota, used_runs, pro_unlimited, created_at, updated_at)
@@ -219,7 +248,7 @@ def get_or_create_user(device_token: str | None) -> dict[str, Any]:
             )
             row = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
         elif not row["recovery_key"]:
-            rkey = _gen_recovery_key()
+            rkey = _gen_unique_recovery_key(conn)
             conn.execute("UPDATE users SET recovery_key = ? WHERE id = ?", (rkey, row["id"]))
             row = conn.execute("SELECT * FROM users WHERE id = ?", (row["id"],)).fetchone()
         ent_rows = conn.execute("SELECT scope_key FROM entitlements WHERE user_id = ?", (row["id"],)).fetchall()
@@ -296,11 +325,19 @@ def restore_account_by_recovery_key(current_user_id: str, recovery_key: str) -> 
             conn.execute("UPDATE users SET pro_unlimited = 1, updated_at = ? WHERE id = ?", (ts, current_user_id))
             restored_count += 1
 
+        synced_runs = max(int(cur["used_runs"] or 0), int(src["used_runs"] or 0))
+        if synced_runs != int(cur["used_runs"] or 0):
+            conn.execute("UPDATE users SET used_runs = ?, updated_at = ? WHERE id = ?", (synced_runs, ts, current_user_id))
+
         src_ents = conn.execute("SELECT scope_key, order_id FROM entitlements WHERE user_id = ?", (src["id"],)).fetchall()
         for pe in src_ents:
+            sk = pe["scope_key"]
+            # Skip raw assessment-scoped keys here; they are remapped to the cloned assessment IDs below
+            if sk.startswith("asm:"):
+                continue
             res = conn.execute(
                 "INSERT OR IGNORE INTO entitlements (user_id, scope_key, order_id, granted_at) VALUES (?, ?, ?, ?)",
-                (current_user_id, pe["scope_key"], pe["order_id"], ts),
+                (current_user_id, sk, pe["order_id"], ts),
             )
             if res.rowcount > 0:
                 restored_count += 1
@@ -316,7 +353,7 @@ def restore_account_by_recovery_key(current_user_id: str, recovery_key: str) -> 
             if sig in existing_sigs:
                 continue
             new_aid = f"asm_{secrets.token_hex(8)}"
-            new_slug = secrets.token_urlsafe(6).replace("-", "").replace("_", "")[:8].upper()
+            new_slug = _gen_unique_slug(conn)
             conn.execute(
                 """
                 INSERT INTO assessments (id, share_slug, user_id, app_key, lang, answers_json, result_json, ai_source, note, custom_qa_json, created_at)
@@ -352,6 +389,81 @@ def restore_account_by_recovery_key(current_user_id: str, recovery_key: str) -> 
                     )
             restored_count += 1
 
+        # Transfer paid orders non-destructively (matched by created_at + product_key + amount_int)
+        existing_orders = {
+            (r["created_at"], r["product_key"], r["amount_int"])
+            for r in conn.execute("SELECT created_at, product_key, amount_int FROM orders WHERE user_id = ?", (current_user_id,)).fetchall()
+        }
+        src_orders = conn.execute(
+            "SELECT * FROM orders WHERE user_id = ? AND status = 'paid' ORDER BY created_at DESC LIMIT 30",
+            (src["id"],),
+        ).fetchall()
+        for so in src_orders:
+            osig = (so["created_at"], so["product_key"], so["amount_int"])
+            if osig in existing_orders:
+                continue
+            new_oid = f"ord_{secrets.token_hex(8)}"
+            conn.execute(
+                """
+                INSERT INTO orders (id, user_id, product_key, scope_key, gateway, mode, currency, amount_int, status, checkout_url, qr_payload, external_ref, created_at, paid_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'paid', ?, ?, ?, ?, ?)
+                """,
+                (
+                    new_oid,
+                    current_user_id,
+                    so["product_key"],
+                    so["scope_key"],
+                    so["gateway"],
+                    so["mode"] or "sandbox",
+                    so["currency"],
+                    so["amount_int"],
+                    so["checkout_url"],
+                    so["qr_payload"],
+                    so["external_ref"],
+                    so["created_at"],
+                    so["paid_at"],
+                ),
+            )
+
+        # Clone pair matches non-destructively so compatibility history transfers too
+        existing_pairs = {
+            (r["invite_code"], r["created_at"], r["guest_name"])
+            for r in conn.execute(
+                "SELECT invite_code, created_at, guest_name FROM pair_matches WHERE host_user_id = ? OR guest_user_id = ?",
+                (current_user_id, current_user_id),
+            ).fetchall()
+        }
+        src_pairs = conn.execute(
+            "SELECT * FROM pair_matches WHERE host_user_id = ? OR guest_user_id = ? ORDER BY created_at DESC LIMIT 20",
+            (src["id"], src["id"]),
+        ).fetchall()
+        for pm in src_pairs:
+            psig = (pm["invite_code"], pm["created_at"], pm["guest_name"])
+            if psig in existing_pairs:
+                continue
+            new_pid = f"pm_{secrets.token_hex(6)}"
+            new_host = current_user_id if pm["host_user_id"] == src["id"] else pm["host_user_id"]
+            new_guest = current_user_id if pm["guest_user_id"] == src["id"] else pm["guest_user_id"]
+            conn.execute(
+                """
+                INSERT INTO pair_matches (id, invite_code, host_user_id, guest_user_id, guest_assessment_id, host_name, guest_name, app_key, is_sample, match_json, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    new_pid,
+                    pm["invite_code"],
+                    new_host,
+                    new_guest,
+                    pm["guest_assessment_id"],
+                    pm["host_name"],
+                    pm["guest_name"],
+                    pm["app_key"],
+                    pm["is_sample"],
+                    pm["match_json"],
+                    pm["created_at"],
+                ),
+            )
+
         # Merge daily check-ins non-destructively
         src_daily = conn.execute("SELECT checkin_date, mood_key, insight_json, created_at FROM daily_checkins WHERE user_id = ?", (src["id"],)).fetchall()
         for dc in src_daily:
@@ -374,9 +486,9 @@ def restore_account_by_recovery_key(current_user_id: str, recovery_key: str) -> 
 
 def save_assessment(user_id: str, app_key: str, lang: str, answers: dict, result: dict, ai_source: str) -> dict[str, Any]:
     aid = f"asm_{secrets.token_hex(8)}"
-    slug = secrets.token_urlsafe(6).replace("-", "").replace("_", "")[:8].upper()
     ts = now_vn()
     with get_conn() as conn:
+        slug = _gen_unique_slug(conn)
         conn.execute(
             """
             INSERT INTO assessments (id, share_slug, user_id, app_key, lang, answers_json, result_json, ai_source, note, custom_qa_json, created_at)
@@ -494,7 +606,17 @@ def append_assessment_qa(
 def delete_assessment(user_id: str, assessment_id: str) -> bool:
     with get_conn() as conn:
         cur = conn.execute("DELETE FROM assessments WHERE id = ? AND user_id = ?", (assessment_id, user_id))
-        return cur.rowcount > 0
+        if cur.rowcount > 0:
+            conn.execute(
+                "DELETE FROM entitlements WHERE user_id = ? AND (scope_key = ? OR scope_key LIKE ?)",
+                (user_id, f"asm:{assessment_id}", f"asm:{assessment_id}:addon:%"),
+            )
+            conn.execute(
+                "DELETE FROM pair_invites WHERE host_user_id = ? AND host_assessment_id = ?",
+                (user_id, assessment_id),
+            )
+            return True
+        return False
 
 
 def list_orders(user_id: str, limit: int = 30) -> list[dict[str, Any]]:

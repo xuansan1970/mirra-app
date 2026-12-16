@@ -1,6 +1,8 @@
 from __future__ import annotations
 import hashlib
 import hmac
+import json
+import logging
 import re
 import secrets
 import time
@@ -16,16 +18,28 @@ from ..config import (
     STRIPE_SECRET_KEY,
     STRIPE_WEBHOOK_SECRET,
 )
-from ..database import get_assessment, get_conn, grant_entitlement, now_vn
+from ..database import get_assessment, get_conn, now_vn
+
+logger = logging.getLogger("mirra.payments")
 
 _ADDON_RE = re.compile(r"^asm:([a-zA-Z0-9_]+):addon:([01])$")
 _ASM_RE = re.compile(r"^asm:([a-zA-Z0-9_]+)$")
 _PAIR_RE = re.compile(r"^pair:([A-Z0-9]{4,12})$")
 
 
+def _payos_val(v: Any) -> str:
+    if v is None or v == "null" or v == "undefined":
+        return ""
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (dict, list)):
+        return json.dumps(v, separators=(",", ":"), sort_keys=True, ensure_ascii=False)
+    return str(v)
+
+
 def _payos_signature(data: dict[str, Any], checksum_key: str) -> str:
     sorted_keys = sorted(data.keys())
-    raw = "&".join(f"{k}={data[k]}" for k in sorted_keys)
+    raw = "&".join(f"{k}={_payos_val(data[k])}" for k in sorted_keys)
     return hmac.new(checksum_key.encode("utf-8"), raw.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
@@ -122,18 +136,22 @@ async def create_order(
                         "metadata[scope_key]": validated_scope,
                     },
                 )
-                if resp.status_code == 200:
-                    j = resp.json()
+                j = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+                if resp.status_code == 200 and j.get("url"):
                     checkout_url = j.get("url")
                     external_ref = j.get("id")
                     mode = "live"
-        except Exception:
-            mode = "sandbox"
+                else:
+                    logger.error("Stripe checkout failed status=%s order=%s", resp.status_code, order_id)
+        except Exception as exc:
+            logger.error("Stripe checkout exception order=%s err=%s", order_id, type(exc).__name__)
+        if mode != "live" and not ALLOW_SANDBOX_CONFIRM:
+            raise RuntimeError("Cổng thanh toán Stripe đang tạm bận. Vui lòng thử lại sau giây lát.")
 
     # --- LIVE PAYOS VIETQR ---
     elif gateway == "payos" and PAYOS_CLIENT_ID and PAYOS_API_KEY and PAYOS_CHECKSUM_KEY:
         try:
-            order_code = int(time.time() * 1000) % 9_000_000_000
+            order_code = int(time.time() * 1000) * 100 + secrets.randbelow(100)
             desc = f"MIRRA {product_key[:14]}"
             sign_data = {
                 "amount": amount_int,
@@ -149,15 +167,22 @@ async def create_order(
                     headers={"x-client-id": PAYOS_CLIENT_ID, "x-api-key": PAYOS_API_KEY},
                     json=payload,
                 )
-                if resp.status_code == 200:
-                    j = resp.json()
-                    d = j.get("data") or {}
+                j = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+                d = j.get("data") or {}
+                if resp.status_code == 200 and str(j.get("code")) == "00" and d.get("checkoutUrl"):
                     checkout_url = d.get("checkoutUrl")
                     qr_payload = d.get("qrCode")
                     external_ref = str(order_code)
                     mode = "live"
-        except Exception:
-            mode = "sandbox"
+                else:
+                    logger.error("PayOS create payment failed status=%s code=%s order=%s", resp.status_code, j.get("code"), order_id)
+        except Exception as exc:
+            logger.error("PayOS checkout exception order=%s err=%s", order_id, type(exc).__name__)
+        if mode != "live" and not ALLOW_SANDBOX_CONFIRM:
+            raise RuntimeError("Cổng VietQR PayOS đang tạm bận. Vui lòng thử lại sau giây lát.")
+
+    if mode == "sandbox" and not ALLOW_SANDBOX_CONFIRM:
+        raise RuntimeError("Cổng thanh toán chưa sẵn sàng trên môi trường production.")
 
     if mode == "sandbox" and gateway == "payos":
         qr_payload = f"VIETQR|MIRRA|{order_id}|{amount_int}VND"
@@ -224,7 +249,15 @@ def complete_order(
                 "paid_at": row["paid_at"],
             }
         conn.execute("UPDATE orders SET status = 'paid', paid_at = ? WHERE id = ?", (ts, order_id))
-    grant_entitlement(row["user_id"], row["scope_key"], order_id=order_id)
+        if row["scope_key"] == "pro_unlimited":
+            conn.execute("UPDATE users SET pro_unlimited = 1, updated_at = ? WHERE id = ?", (ts, row["user_id"]))
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO entitlements (user_id, scope_key, order_id, granted_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (row["user_id"], row["scope_key"], order_id, ts),
+        )
     return {"order_id": order_id, "status": "paid", "scope_key": row["scope_key"], "paid_at": ts}
 
 
@@ -255,8 +288,10 @@ def verify_stripe_sig(raw_body: bytes, sig_header: str, tolerance_s: int = 300) 
 
 
 def verify_payos_webhook(body: dict[str, Any]) -> bool:
-    if not PAYOS_CHECKSUM_KEY:
+    if not PAYOS_CHECKSUM_KEY or not isinstance(body, dict):
         return False
-    data = body.get("data") or {}
-    sig = body.get("signature") or ""
+    data = body.get("data")
+    sig = body.get("signature")
+    if not isinstance(data, dict) or not isinstance(sig, str) or not sig:
+        return False
     return hmac.compare_digest(_payos_signature(data, PAYOS_CHECKSUM_KEY), sig)
