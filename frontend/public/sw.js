@@ -1,4 +1,4 @@
-const CACHE = "mirra-shell-v1";
+const CACHE = "mirra-shell-v3";
 self.addEventListener("install", (e) => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "./manifest.webmanifest"]).catch(() => {})));

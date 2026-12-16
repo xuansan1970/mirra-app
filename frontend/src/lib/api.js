@@ -1,7 +1,4 @@
-import { localEngine } from "./localEngine";
-
 const TOKEN_KEY = "mirra_device_token";
-const API_BASE = (import.meta.env.VITE_API_BASE || "").replace(/\/$/, "");
 
 export function getDeviceToken() {
   let tok = localStorage.getItem(TOKEN_KEY);
@@ -10,32 +7,6 @@ export function getDeviceToken() {
     localStorage.setItem(TOKEN_KEY, tok);
   }
   return tok;
-}
-
-// Probe backend once on startup; fall back cleanly to localEngine on static HTTPS hosts (GitHub Pages)
-let backendPromise = null;
-
-function hasLiveBackend() {
-  if (backendPromise) return backendPromise;
-  if (!API_BASE && typeof window !== "undefined" && window.location.hostname.endsWith(".github.io")) {
-    backendPromise = Promise.resolve(false);
-    return backendPromise;
-  }
-  backendPromise = (async () => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1400);
-    try {
-      const resp = await fetch(`${API_BASE}/api/health`, { signal: controller.signal });
-      clearTimeout(timer);
-      if (!resp.ok) return false;
-      const j = await resp.json().catch(() => null);
-      return Boolean(j && j.ok && j.service === "mirra");
-    } catch {
-      clearTimeout(timer);
-      return false;
-    }
-  })();
-  return backendPromise;
 }
 
 async function reqWithRetry(path, options = {}, retries = 3) {
@@ -47,7 +18,7 @@ async function reqWithRetry(path, options = {}, retries = 3) {
   let lastErr;
   for (let i = 0; i < retries; i++) {
     try {
-      const resp = await fetch(`${API_BASE}${path}`, { ...options, headers });
+      const resp = await fetch(path, { ...options, headers });
       const data = await resp.json().catch(() => ({}));
       if (resp.status === 402) return { status: 402, data };
       if (!resp.ok) {
@@ -66,53 +37,26 @@ async function reqWithRetry(path, options = {}, retries = 3) {
 }
 
 export const api = {
-  getSession: async () =>
-    (await hasLiveBackend())
-      ? reqWithRetry("/api/session", { method: "GET" }).then((r) => r.data)
-      : localEngine.getSession(),
-
-  patchProfile: async (body) =>
-    (await hasLiveBackend())
-      ? reqWithRetry("/api/profile", { method: "PATCH", body: JSON.stringify(body) }).then((r) => r.data)
-      : localEngine.patchProfile(body),
-
-  assess: async (body) =>
-    (await hasLiveBackend())
-      ? reqWithRetry("/api/assess", { method: "POST", body: JSON.stringify(body) })
-      : localEngine.assess(body),
-
-  getAssessment: async (id) =>
-    (await hasLiveBackend())
-      ? reqWithRetry(`/api/assessments/${id}`, { method: "GET" }).then((r) => r.data)
-      : localEngine.getAssessment(id),
-
-  deleteAssessment: async (id) =>
-    (await hasLiveBackend())
-      ? reqWithRetry(`/api/assessments/${id}`, { method: "DELETE" }).then((r) => r.data)
-      : localEngine.deleteAssessment(id),
-
-  createCheckout: async (body) =>
-    (await hasLiveBackend())
-      ? reqWithRetry("/api/checkout", { method: "POST", body: JSON.stringify(body) }).then((r) => r.data)
-      : localEngine.createCheckout(body),
-
-  confirmSandboxOrder: async (orderId) =>
-    (await hasLiveBackend())
-      ? reqWithRetry(`/api/orders/${orderId}/confirm-sandbox`, { method: "POST" }).then((r) => r.data)
-      : localEngine.confirmSandboxOrder(orderId),
-
-  createPair: async (body) =>
-    (await hasLiveBackend())
-      ? reqWithRetry("/api/pairs", { method: "POST", body: JSON.stringify(body) }).then((r) => r.data)
-      : localEngine.createPair(body),
-
-  joinPair: async (code, body) =>
-    (await hasLiveBackend())
-      ? reqWithRetry(`/api/pairs/${encodeURIComponent(code)}/join`, { method: "POST", body: JSON.stringify(body) }).then((r) => r.data)
-      : localEngine.joinPair(code, body),
-
-  getPair: async (code, shareToken = "") =>
-    (await hasLiveBackend())
-      ? reqWithRetry(`/api/pairs/${encodeURIComponent(code)}`, { method: "GET" }).then((r) => r.data)
-      : localEngine.getPair(code, shareToken)
+  getSession: (lang = "vi") => reqWithRetry(`/api/session?lang=${encodeURIComponent(lang)}`, { method: "GET" }).then((r) => r.data),
+  patchProfile: (body) => reqWithRetry("/api/profile", { method: "PATCH", body: JSON.stringify(body) }).then((r) => r.data),
+  restoreProfile: (recoveryKey) =>
+    reqWithRetry("/api/profile/restore", { method: "POST", body: JSON.stringify({ recovery_key: recoveryKey }) }).then((r) => r.data),
+  getSynthesis: (lang = "vi") => reqWithRetry(`/api/synthesis?lang=${encodeURIComponent(lang)}`, { method: "GET" }).then((r) => r.data),
+  getDaily: () => reqWithRetry("/api/daily", { method: "GET" }).then((r) => r.data),
+  postDaily: (moodKey, lang = "vi") =>
+    reqWithRetry("/api/daily", { method: "POST", body: JSON.stringify({ mood_key: moodKey, lang }) }).then((r) => r.data),
+  assess: (body) => reqWithRetry("/api/assess", { method: "POST", body: JSON.stringify(body) }),
+  getAssessment: (id) => reqWithRetry(`/api/assessments/${encodeURIComponent(id)}`, { method: "GET" }).then((r) => r.data),
+  getPublicShare: (slug) => reqWithRetry(`/api/share/${encodeURIComponent(slug)}`, { method: "GET" }).then((r) => r.data),
+  deleteAssessment: (id) => reqWithRetry(`/api/assessments/${encodeURIComponent(id)}`, { method: "DELETE" }).then((r) => r.data),
+  getOrders: () => reqWithRetry("/api/orders", { method: "GET" }).then((r) => r.data),
+  getOrder: (id) => reqWithRetry(`/api/orders/${encodeURIComponent(id)}`, { method: "GET" }).then((r) => r.data),
+  createCheckout: (body) => reqWithRetry("/api/checkout", { method: "POST", body: JSON.stringify(body) }).then((r) => r.data),
+  confirmSandboxOrder: (orderId) =>
+    reqWithRetry(`/api/orders/${encodeURIComponent(orderId)}/confirm-sandbox`, { method: "POST" }).then((r) => r.data),
+  getMyPairs: () => reqWithRetry("/api/pairs", { method: "GET" }).then((r) => r.data),
+  createPair: (body) => reqWithRetry("/api/pairs", { method: "POST", body: JSON.stringify(body) }).then((r) => r.data),
+  joinPair: (code, body) =>
+    reqWithRetry(`/api/pairs/${encodeURIComponent(code)}/join`, { method: "POST", body: JSON.stringify(body) }).then((r) => r.data),
+  getPair: (code) => reqWithRetry(`/api/pairs/${encodeURIComponent(code)}`, { method: "GET" }).then((r) => r.data)
 };
