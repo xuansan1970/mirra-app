@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: mirra-app
+    runtime: docker
+    plan: free
+    envVars:
+      - key: FREE_QUOTA
+        value: "2"
+      - key: GEMINI_PRIMARY_MODEL
+        value: "gemini-2.5-flash"
+      - key: GEMINI_FALLBACK_MODEL
+        value: "gemini-3-flash-preview"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: PAYOS_CLIENT_ID
+        sync: false
+      - key: PAYOS_API_KEY
+        sync: false
+      - key: PAYOS_CHECKSUM_KEY
+        sync: false
