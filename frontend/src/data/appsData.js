@@ -631,12 +631,12 @@ export const APPS = {
         "Trang phục và nền màu nào hợp khí chất ảnh này?"
       ],
       samples: [
-        { id: "work", name: "Ảnh công việc ánh sáng đều (LinkedIn / CV)", tag: "Uy tín", art: "./art/firstglance-hero.webp", light: 84, contrast: 74, warmth: 60, symmetry: 88, sharpness: 86 },
-        { id: "social", name: "Ảnh đời thường ánh sáng ấm (Mạng xã hội)", tag: "Thiện cảm", art: "./art/deck-love.webp", light: 78, contrast: 58, warmth: 84, symmetry: 82, sharpness: 80 },
-        { id: "contrast", name: "Ảnh tương phản mạnh / ngược sáng (Bí ẩn)", tag: "Khí chất", art: "./art/deck-shadow.webp", light: 50, contrast: 88, warmth: 38, symmetry: 74, sharpness: 84 },
-        { id: "studio", name: "Chân dung Studio sắc nét (Doanh nhân)", tag: "Lãnh đạo", art: "./art/deck-money.webp", light: 80, contrast: 82, warmth: 54, symmetry: 92, sharpness: 92 },
-        { id: "golden", name: "Nắng chiều Golden Hour (Nghệ thuật / Dating)", tag: "Cuốn hút", art: "./art/polarity-hero.webp", light: 86, contrast: 68, warmth: 90, symmetry: 84, sharpness: 85 },
-        { id: "editorial", name: "Bố cục Tối giản Sáng Trắng (Sáng tạo)", tag: "Tinh tế", art: "./art/deck-social.webp", light: 90, contrast: 64, warmth: 52, symmetry: 90, sharpness: 90 }
+        { id: "work", name: "Ảnh công việc ánh sáng đều (LinkedIn / CV)", tag: "Uy tín", art: "./art/preset-linkedin.webp", light: 84, contrast: 74, warmth: 60, symmetry: 88, sharpness: 86 },
+        { id: "social", name: "Ảnh đời thường ánh sáng ấm (Mạng xã hội)", tag: "Thiện cảm", art: "./art/preset-social.webp", light: 78, contrast: 58, warmth: 84, symmetry: 82, sharpness: 80 },
+        { id: "contrast", name: "Ảnh tương phản mạnh / ngược sáng (Bí ẩn)", tag: "Khí chất", art: "./art/preset-contrast.webp", light: 50, contrast: 88, warmth: 38, symmetry: 74, sharpness: 84 },
+        { id: "studio", name: "Chân dung Studio sắc nét (Doanh nhân)", tag: "Lãnh đạo", art: "./art/preset-studio.webp", light: 80, contrast: 82, warmth: 54, symmetry: 92, sharpness: 92 },
+        { id: "golden", name: "Nắng chiều Golden Hour (Nghệ thuật / Dating)", tag: "Cuốn hút", art: "./art/preset-golden.webp", light: 86, contrast: 68, warmth: 90, symmetry: 84, sharpness: 85 },
+        { id: "editorial", name: "Bố cục Tối giản Sáng Trắng (Sáng tạo)", tag: "Tinh tế", art: "./art/preset-editorial.webp", light: 90, contrast: 64, warmth: 52, symmetry: 90, sharpness: 90 }
       ]
     },
     en: {
@@ -653,12 +653,12 @@ export const APPS = {
         "What backdrop colors suit this visual presence?"
       ],
       samples: [
-        { id: "work", name: "Balanced Daylight Portrait (LinkedIn / CV)", tag: "Trust", art: "./art/firstglance-hero.webp", light: 84, contrast: 74, warmth: 60, symmetry: 88, sharpness: 86 },
-        { id: "social", name: "Warm Natural Light (Social / Dating)", tag: "Warmth", art: "./art/deck-love.webp", light: 78, contrast: 58, warmth: 84, symmetry: 82, sharpness: 80 },
-        { id: "contrast", name: "High-Contrast Low Key (Editorial)", tag: "Intrigue", art: "./art/deck-shadow.webp", light: 50, contrast: 88, warmth: 38, symmetry: 74, sharpness: 84 },
-        { id: "studio", name: "Crisp Studio Headshot (Executive)", tag: "Authority", art: "./art/deck-money.webp", light: 80, contrast: 82, warmth: 54, symmetry: 92, sharpness: 92 },
-        { id: "golden", name: "Golden Hour Rim Light (Lifestyle)", tag: "Magnetic", art: "./art/polarity-hero.webp", light: 86, contrast: 68, warmth: 90, symmetry: 84, sharpness: 85 },
-        { id: "editorial", name: "Minimal Gallery High-Key (Creative)", tag: "Refined", art: "./art/deck-social.webp", light: 90, contrast: 64, warmth: 52, symmetry: 90, sharpness: 90 }
+        { id: "work", name: "Balanced Daylight Portrait (LinkedIn / CV)", tag: "Trust", art: "./art/preset-linkedin.webp", light: 84, contrast: 74, warmth: 60, symmetry: 88, sharpness: 86 },
+        { id: "social", name: "Warm Natural Light (Social / Dating)", tag: "Warmth", art: "./art/preset-social.webp", light: 78, contrast: 58, warmth: 84, symmetry: 82, sharpness: 80 },
+        { id: "contrast", name: "High-Contrast Low Key (Editorial)", tag: "Intrigue", art: "./art/preset-contrast.webp", light: 50, contrast: 88, warmth: 38, symmetry: 74, sharpness: 84 },
+        { id: "studio", name: "Crisp Studio Headshot (Executive)", tag: "Authority", art: "./art/preset-studio.webp", light: 80, contrast: 82, warmth: 54, symmetry: 92, sharpness: 92 },
+        { id: "golden", name: "Golden Hour Rim Light (Lifestyle)", tag: "Magnetic", art: "./art/preset-golden.webp", light: 86, contrast: 68, warmth: 90, symmetry: 84, sharpness: 85 },
+        { id: "editorial", name: "Minimal Gallery High-Key (Creative)", tag: "Refined", art: "./art/preset-editorial.webp", light: 90, contrast: 64, warmth: 52, symmetry: 90, sharpness: 90 }
       ]
     }
   },

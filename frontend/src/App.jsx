@@ -657,7 +657,7 @@ export default function App() {
 
   function runSamplePhoto(sample) {
     stopCamera();
-    setPhotoPreview("");
+    setPhotoPreview(sample.art || "");
     submitAssessment({
       app_key: "firstglance",
       lang,
